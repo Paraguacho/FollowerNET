@@ -173,8 +173,9 @@
 						<button type="button" @onclick="AgregarPregunta" class="w-full rounded-lg border-2 border-dashed border-gray-300 bg-white px-4 py-4 text-sm font-semibold text-gray-700 hover:border-[#003366] hover:text-[#003366]">+ Agregar pregunta</button>
 
 						<div class="flex flex-wrap gap-3">
-							<button type="submit" disabled="guardando" class="rounded-lg bg-[#003366] px-5 py-3 text-sm font-semibold text-white disabled:opacity-50">Guardar borrador</button>
-							<button type="button" @onclick="PrevisualizarAsync" disabled="guardando" class="rounded-lg border border-[#003366] px-5 py-3 text-sm font-semibold text-[#003366] disabled:opacity-50">Guardar y previsualizar alcance</button>
+							<button type="submit" disabled="@guardando" class="rounded-lg bg-[#003366] px-5 py-3 text-sm font-semibold text-white disabled:opacity-50">Guardar borrador</button>
+							<button type="button" @onclick="PrevisualizarAsync" disabled="@guardando" class="rounded-lg border border-[#003366] px-5 py-3 text-sm font-semibold text-[#003366] disabled:opacity-50">Guardar y previsualizar alcance</button>
+							<button type="button" @onclick="PublicarEdicionAsync" disabled="@guardando" class="rounded-lg bg-green-700 px-5 py-3 text-sm font-semibold text-white hover:bg-green-800 disabled:opacity-50">Publicar</button>
 						</div>
 					</div>
 				</EditForm>
@@ -313,6 +314,29 @@
 			LimpiarMensajes();
 			modelo.IdEncuesta = await EncuestaService.GuardarBorradorAsync(modelo);
 			previsualizacion = await EncuestaService.ObtenerPrevisualizacionAsync(modelo.IdEncuesta);
+			await CargarEncuestasAsync();
+		}
+		catch (Exception ex)
+		{
+			error = MensajeSeguro(ex);
+		}
+		finally
+		{
+			guardando = false;
+		}
+	}
+
+	private async Task PublicarEdicionAsync()
+	{
+		try
+		{
+			guardando = true;
+			LimpiarMensajes();
+			modelo.IdEncuesta = await EncuestaService.GuardarBorradorAsync(modelo);
+			await EncuestaService.PublicarAsync(modelo.IdEncuesta);
+			editando = false;
+			previsualizacion = null;
+			mensaje = "Encuesta publicada para los egresados del programa asignado.";
 			await CargarEncuestasAsync();
 		}
 		catch (Exception ex)
