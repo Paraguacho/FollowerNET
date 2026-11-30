@@ -1,0 +1,1 @@
+dotnet ef database update --project Follower\Follower.csproj --startup-project Follower\Follower.csproj
