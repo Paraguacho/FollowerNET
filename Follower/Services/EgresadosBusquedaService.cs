@@ -75,6 +75,60 @@ namespace Follower.Services
             };
         }
 
+        public async Task<IReadOnlyList<int>> ObtenerIdsCoincidentesAsync(
+            EgresadosBusquedaFiltrosDto filtros,
+            CancellationToken cancellationToken = default)
+        {
+            ArgumentNullException.ThrowIfNull(filtros);
+            var programa = await ObtenerProgramaAutorizadoAsync(cancellationToken);
+            var filtrosNormalizados = NormalizarFiltros(filtros);
+            var (whereSql, parametros) = CrearCondiciones(filtrosNormalizados, programa.IdPrograma);
+            var sql = $"SELECT e.`IdEgresado` {whereSql} ORDER BY e.`IdEgresado`";
+
+            return await _repository.EjecutarConsultaAsync(
+                sql,
+                parametros,
+                reader => reader.GetInt32(0),
+                cancellationToken);
+        }
+
+        public async Task<bool> CumpleFiltrosEgresadoAsync(
+            int idEgresado,
+            EgresadosBusquedaFiltrosDto filtros,
+            CancellationToken cancellationToken = default)
+        {
+            ArgumentNullException.ThrowIfNull(filtros);
+            if (idEgresado <= 0)
+            {
+                return false;
+            }
+
+            var estado = await _authStateProvider.GetAuthenticationStateAsync();
+            var usuario = estado.User;
+            if (usuario.Identity?.IsAuthenticated != true || !usuario.IsInRole("Egresado"))
+            {
+                throw new UnauthorizedAccessException("La evaluación de preguntas requiere un egresado autenticado.");
+            }
+
+            if (!int.TryParse(usuario.FindFirst(ClaimTypes.NameIdentifier)?.Value, out var idUsuario))
+            {
+                throw new UnauthorizedAccessException("No se pudo identificar al egresado.");
+            }
+
+            var idPrograma = await _repository.ObtenerProgramaDeEgresadoAsync(idEgresado, idUsuario, cancellationToken)
+                ?? throw new UnauthorizedAccessException("No tienes acceso al perfil solicitado.");
+
+            var filtrosNormalizados = NormalizarFiltros(filtros);
+            var (whereSql, parametros) = CrearCondiciones(filtrosNormalizados, idPrograma);
+            parametros["IdEgresado"] = idEgresado;
+            var total = await _repository.EjecutarEscalarAsync(
+                $"SELECT COUNT(*) {whereSql} AND e.`IdEgresado` = @IdEgresado",
+                parametros,
+                cancellationToken);
+
+            return total > 0;
+        }
+
         // HU3.3
         // Flujo: valida el identificador, resuelve el programa del responsable y solicita al repositorio el perfil dentro de ese alcance.
         // Función: carga el perfil detallado del egresado seleccionado sin permitir acceder a perfiles de otros programas.

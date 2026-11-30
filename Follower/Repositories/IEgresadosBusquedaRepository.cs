@@ -29,5 +29,10 @@ namespace Follower.Repositories
             int idEgresado,
             int idPrograma,
             CancellationToken cancellationToken = default);
+
+        Task<int?> ObtenerProgramaDeEgresadoAsync(
+            int idEgresado,
+            int idUsuario,
+            CancellationToken cancellationToken = default);
     }
 }

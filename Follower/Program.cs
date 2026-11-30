@@ -27,6 +27,8 @@ namespace Follower
             builder.Services.AddScoped<IEgresadoService,EgresadoService>();            
             builder.Services.AddScoped<IEgresadosBusquedaRepository, EgresadosBusquedaRepository>();
             builder.Services.AddScoped<IEgresadosBusquedaService, EgresadosBusquedaService>();
+            builder.Services.AddScoped<IEncuestaRepository, EncuestaRepository>();
+            builder.Services.AddScoped<IEncuestaService, EncuestaService>();
 
 
             var app = builder.Build();

@@ -24,6 +24,9 @@ namespace Follower.Models
         [MaxLength(255)]
         public string? LinkedIn { get; set; }
 
+        [MaxLength(255)]
+        public string? Facebook { get; set; }
+
 
     }
 }

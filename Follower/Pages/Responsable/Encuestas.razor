@@ -1,0 +1,470 @@
+@page "/responsable/encuestas"
+@attribute [Authorize(Roles = "ResponsablePrograma")]
+@using Follower.DTOs
+@using Follower.Models
+@using Follower.Services
+@using Microsoft.AspNetCore.Authorization
+@inject IEncuestaService EncuestaService
+@inject IEgresadosBusquedaService EgresadosBusquedaService
+@inject NavigationManager NavManager
+
+<div class="min-h-screen bg-gray-50 px-4 py-8 sm:px-6 lg:px-8">
+	<div class="mx-auto max-w-7xl space-y-6">
+		<header class="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+			<div>
+				<p class="text-sm font-semibold uppercase tracking-wider text-[#003366]">Gestión de encuestas</p>
+				<h1 class="mt-1 text-3xl font-bold text-gray-900">Encuestas</h1>
+				<p class="mt-2 text-sm text-gray-600">Crea preguntas y limita quién puede responder mediante los filtros de egresados.</p>
+			</div>
+			@if (!editando)
+			{
+				<button type="button" @onclick="NuevaEncuesta" class="rounded-lg bg-[#003366] px-5 py-3 text-sm font-semibold text-white hover:bg-[#002244]">Crear encuesta</button>
+			}
+		</header>
+
+		@if (!string.IsNullOrWhiteSpace(error))
+		{
+			<div class="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700" role="alert">@error</div>
+		}
+		@if (!string.IsNullOrWhiteSpace(mensaje))
+		{
+			<div class="rounded-lg border border-green-200 bg-green-50 p-4 text-sm text-green-700" role="status">@mensaje</div>
+		}
+
+		@if (cargando)
+		{
+			<div class="rounded-xl border border-gray-200 bg-white p-12 text-center text-gray-500">Cargando encuestas...</div>
+		}
+		else if (editando)
+		{
+			<section class="space-y-6">
+				<EditForm Model="@modelo" OnValidSubmit="GuardarBorradorAsync">
+					<DataAnnotationsValidator />
+					<div class="space-y-6">
+						<div class="rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
+							<div class="mb-5 flex items-center justify-between gap-3">
+								<h2 class="text-lg font-bold text-gray-900">Datos de la encuesta</h2>
+								<button type="button" @onclick="CancelarEdicion" class="rounded-lg border border-gray-300 px-4 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50">Volver</button>
+							</div>
+							<div class="grid gap-4 md:grid-cols-2">
+								<label class="text-sm font-medium text-gray-700">
+									Título
+									<InputText @bind-Value="modelo.Titulo" maxlength="200" class="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2" />
+								</label>
+								<label class="text-sm font-medium text-gray-700">
+									Descripción
+									<InputTextArea @bind-Value="modelo.Descripcion" maxlength="2000" class="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2" />
+								</label>
+							</div>
+						</div>
+
+						@foreach (var pregunta in modelo.Preguntas.OrderBy(p => p.Orden))
+						{
+							<article @key="pregunta" class="space-y-5 rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
+								<div class="flex items-center justify-between gap-3">
+									<h2 class="text-lg font-bold text-gray-900">Pregunta @pregunta.Orden</h2>
+									<button type="button" @onclick="() => EliminarPregunta(pregunta)" class="text-sm font-semibold text-red-600 hover:text-red-800">Eliminar</button>
+								</div>
+
+								<div class="grid gap-4 md:grid-cols-2">
+									<label class="text-sm font-medium text-gray-700">
+										Texto de la pregunta
+										<InputText @bind-Value="pregunta.Texto" maxlength="1000" class="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2" />
+									</label>
+									<label class="text-sm font-medium text-gray-700">
+										Tipo de respuesta
+										<select @bind="pregunta.Tipo" @bind:after="() => NormalizarTipo(pregunta)" class="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2">
+											<option value="Texto">Texto libre</option>
+											<option value="OpcionUnica">Opción única</option>
+											<option value="OpcionMultiple">Opción múltiple</option>
+											<option value="Escala">Escala</option>
+											<option value="Numero">Número</option>
+											<option value="Fecha">Fecha</option>
+											<option value="SiNo">Sí / No</option>
+										</select>
+									</label>
+								</div>
+
+								<label class="inline-flex items-center gap-2 text-sm text-gray-700">
+									<InputCheckbox @bind-Value="pregunta.EsObligatoria" class="h-4 w-4" />
+									Respuesta obligatoria
+								</label>
+
+								@if (pregunta.Tipo is "OpcionUnica" or "OpcionMultiple" or "Escala" or "SiNo")
+								{
+									<div class="space-y-3 rounded-lg bg-gray-50 p-4">
+										<div class="flex items-center justify-between">
+											<h3 class="text-sm font-semibold text-gray-800">Opciones de respuesta</h3>
+											@if (pregunta.Tipo != "SiNo")
+											{
+												<button type="button" @onclick="() => AgregarOpcion(pregunta)" class="text-sm font-semibold text-[#003366] hover:underline">Agregar opción</button>
+											}
+										</div>
+										@foreach (var opcion in pregunta.Opciones.OrderBy(o => o.Orden).ToList())
+										{
+											<div @key="opcion" class="flex gap-2">
+												<InputText @bind-Value="opcion.Texto" maxlength="300" class="w-full rounded-lg border border-gray-300 px-3 py-2" />
+												@if (pregunta.Tipo != "SiNo")
+												{
+													<button type="button" @onclick="() => EliminarOpcion(pregunta, opcion)" class="rounded-lg px-3 text-red-600 hover:bg-red-50" aria-label="Eliminar opción">×</button>
+												}
+											</div>
+										}
+									</div>
+								}
+
+								<div class="border-t border-gray-200 pt-4">
+									<label class="inline-flex items-center gap-2 text-sm font-semibold text-gray-800">
+										<InputCheckbox @bind-Value="pregunta.TieneCondicion" class="h-4 w-4" />
+										Mostrar solo a egresados que cumplan filtros
+									</label>
+									@if (pregunta.TieneCondicion)
+									{
+										<div class="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+											<label class="text-xs font-semibold text-gray-600">Nombre o apellidos
+												<InputText @bind-Value="pregunta.Condicion.TerminoBusqueda" maxlength="150" class="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm" />
+											</label>
+											<label class="text-xs font-semibold text-gray-600">Año de egreso desde
+												<InputNumber @bind-Value="pregunta.Condicion.AnioEgresoDesde" class="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm" />
+											</label>
+											<label class="text-xs font-semibold text-gray-600">Año de egreso hasta
+												<InputNumber @bind-Value="pregunta.Condicion.AnioEgresoHasta" class="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm" />
+											</label>
+											<label class="text-xs font-semibold text-gray-600">Situación laboral
+												<InputSelect @bind-Value="pregunta.Condicion.SituacionLaboral" class="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm">
+													<option value="">Todas</option>
+													@foreach (var item in opciones?.SituacionesLaborales ?? Array.Empty<string>()) { <option value="@item">@item</option> }
+												</InputSelect>
+											</label>
+											<label class="text-xs font-semibold text-gray-600">Sector actual
+												<InputSelect @bind-Value="pregunta.Condicion.Sector" class="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm">
+													<option value="">Todos</option>
+													@foreach (var item in opciones?.Sectores ?? Array.Empty<string>()) { <option value="@item">@item</option> }
+												</InputSelect>
+											</label>
+											<label class="text-xs font-semibold text-gray-600">Nivel de estudios actual
+												<InputSelect @bind-Value="pregunta.Condicion.NivelEstudioActual" class="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm">
+													<option value="">Todos</option>
+													@foreach (var item in opciones?.NivelesEstudio ?? Array.Empty<string>()) { <option value="@item">@item</option> }
+												</InputSelect>
+											</label>
+											<label class="text-xs font-semibold text-gray-600">Institución actual
+												<InputText @bind-Value="pregunta.Condicion.InstitucionActual" maxlength="200" class="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm" />
+											</label>
+											<label class="text-xs font-semibold text-gray-600">Ciudad
+												<InputText @bind-Value="pregunta.Condicion.Ciudad" maxlength="100" class="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm" />
+											</label>
+											<label class="text-xs font-semibold text-gray-600">Estado
+												<InputText @bind-Value="pregunta.Condicion.Estado" maxlength="100" class="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm" />
+											</label>
+											<label class="text-xs font-semibold text-gray-600">País
+												<InputText @bind-Value="pregunta.Condicion.Pais" maxlength="100" class="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm" />
+											</label>
+											<label class="mt-5 inline-flex items-center gap-2 text-sm text-gray-700">
+												<InputCheckbox @bind-Value="pregunta.Condicion.SoloDesactualizados" class="h-4 w-4" />
+												Perfil desactualizado (más de 12 meses)
+											</label>
+										</div>
+									}
+								</div>
+							</article>
+						}
+
+						<button type="button" @onclick="AgregarPregunta" class="w-full rounded-lg border-2 border-dashed border-gray-300 bg-white px-4 py-4 text-sm font-semibold text-gray-700 hover:border-[#003366] hover:text-[#003366]">+ Agregar pregunta</button>
+
+						<div class="flex flex-wrap gap-3">
+							<button type="submit" disabled="guardando" class="rounded-lg bg-[#003366] px-5 py-3 text-sm font-semibold text-white disabled:opacity-50">Guardar borrador</button>
+							<button type="button" @onclick="PrevisualizarAsync" disabled="guardando" class="rounded-lg border border-[#003366] px-5 py-3 text-sm font-semibold text-[#003366] disabled:opacity-50">Guardar y previsualizar alcance</button>
+						</div>
+					</div>
+				</EditForm>
+
+				@if (previsualizacion is not null)
+				{
+					<section class="rounded-xl border border-blue-200 bg-blue-50 p-5" aria-live="polite">
+						<h2 class="text-lg font-bold text-gray-900">Previsualización de alcance</h2>
+						<p class="mt-1 text-sm text-gray-700">@previsualizacion.TotalEgresados egresados recibirían al menos una pregunta.</p>
+						<ul class="mt-3 space-y-2 text-sm text-gray-700">
+							@foreach (var item in previsualizacion.Preguntas)
+							{
+								<li class="flex justify-between gap-4"><span>@item.Texto</span><strong>@item.TotalEgresados</strong></li>
+							}
+						</ul>
+					</section>
+				}
+			</section>
+		}
+		else
+		{
+			<section class="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
+				@if (encuestas.Count == 0)
+				{
+					<div class="p-12 text-center text-sm text-gray-500">Aún no hay encuestas. Crea una para comenzar.</div>
+				}
+				else
+				{
+					<div class="divide-y divide-gray-200">
+						@foreach (var encuesta in encuestas)
+						{
+							<article @key="encuesta.IdEncuesta" class="flex flex-col justify-between gap-4 p-5 sm:flex-row sm:items-center">
+								<div>
+									<h2 class="font-semibold text-gray-900">@encuesta.Titulo</h2>
+									<p class="mt-1 text-sm text-gray-500">@encuesta.Estado · Creada @encuesta.FechaCreacion.ToLocalTime().ToString("dd/MM/yyyy")</p>
+								</div>
+								<div class="flex flex-wrap gap-2">
+									<button type="button" @onclick='() => NavManager.NavigateTo($"/responsable/encuestas/{encuesta.IdEncuesta}/resultados")' class="rounded-lg border border-gray-300 px-4 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50">Resultados</button>
+									@if (encuesta.Estado == "Borrador")
+									{
+										<button type="button" @onclick="() => EditarEncuestaAsync(encuesta.IdEncuesta)" class="rounded-lg border border-gray-300 px-4 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50">Editar</button>
+										<button type="button" @onclick="() => PublicarEncuestaAsync(encuesta.IdEncuesta)" class="rounded-lg bg-[#003366] px-4 py-2 text-sm font-semibold text-white hover:bg-[#002244]">Publicar</button>
+									}
+									else if (encuesta.Estado == "Publicada")
+									{
+										<button type="button" @onclick="() => CerrarEncuestaAsync(encuesta.IdEncuesta)" class="rounded-lg border border-gray-300 px-4 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50">Cerrar</button>
+									}
+								</div>
+							</article>
+						}
+					</div>
+				}
+			</section>
+		}
+	</div>
+</div>
+
+@code {
+	private List<Encuesta> encuestas = new();
+	private EgresadosBusquedaOpcionesDto? opciones;
+	private EncuestaEdicionDto modelo = new();
+	private PrevisualizacionEncuestaDto? previsualizacion;
+	private bool cargando = true;
+	private bool guardando;
+	private bool editando;
+	private string? error;
+	private string? mensaje;
+
+	protected override async Task OnInitializedAsync()
+	{
+		try
+		{
+			opciones = await EgresadosBusquedaService.ObtenerOpcionesAsync();
+			await CargarEncuestasAsync();
+		}
+		catch (Exception ex)
+		{
+			error = MensajeSeguro(ex);
+		}
+		finally
+		{
+			cargando = false;
+		}
+	}
+
+	private void NuevaEncuesta()
+	{
+		LimpiarMensajes();
+		modelo = new EncuestaEdicionDto();
+		previsualizacion = null;
+		editando = true;
+	}
+
+	private async Task EditarEncuestaAsync(int idEncuesta)
+	{
+		LimpiarMensajes();
+		try
+		{
+			var encuesta = await EncuestaService.ObtenerEncuestaResponsableAsync(idEncuesta)
+				?? throw new InvalidOperationException("No se encontró la encuesta.");
+			modelo = MapearEdicion(encuesta);
+			previsualizacion = null;
+			editando = true;
+		}
+		catch (Exception ex)
+		{
+			error = MensajeSeguro(ex);
+		}
+	}
+
+	private async Task GuardarBorradorAsync()
+	{
+		try
+		{
+			guardando = true;
+			LimpiarMensajes();
+			modelo.IdEncuesta = await EncuestaService.GuardarBorradorAsync(modelo);
+			mensaje = "Borrador guardado.";
+			await CargarEncuestasAsync();
+		}
+		catch (Exception ex)
+		{
+			error = MensajeSeguro(ex);
+		}
+		finally
+		{
+			guardando = false;
+		}
+	}
+
+	private async Task PrevisualizarAsync()
+	{
+		try
+		{
+			guardando = true;
+			LimpiarMensajes();
+			modelo.IdEncuesta = await EncuestaService.GuardarBorradorAsync(modelo);
+			previsualizacion = await EncuestaService.ObtenerPrevisualizacionAsync(modelo.IdEncuesta);
+			await CargarEncuestasAsync();
+		}
+		catch (Exception ex)
+		{
+			error = MensajeSeguro(ex);
+		}
+		finally
+		{
+			guardando = false;
+		}
+	}
+
+	private async Task PublicarEncuestaAsync(int idEncuesta)
+	{
+		try
+		{
+			LimpiarMensajes();
+			await EncuestaService.PublicarAsync(idEncuesta);
+			mensaje = "Encuesta publicada.";
+			await CargarEncuestasAsync();
+		}
+		catch (Exception ex)
+		{
+			error = MensajeSeguro(ex);
+		}
+	}
+
+	private async Task CerrarEncuestaAsync(int idEncuesta)
+	{
+		try
+		{
+			LimpiarMensajes();
+			await EncuestaService.CerrarAsync(idEncuesta);
+			mensaje = "Encuesta cerrada.";
+			await CargarEncuestasAsync();
+		}
+		catch (Exception ex)
+		{
+			error = MensajeSeguro(ex);
+		}
+	}
+
+	private async Task CargarEncuestasAsync()
+	{
+		encuestas = (await EncuestaService.ObtenerEncuestasResponsableAsync()).ToList();
+	}
+
+	private void CancelarEdicion()
+	{
+		editando = false;
+		previsualizacion = null;
+		LimpiarMensajes();
+	}
+
+	private void AgregarPregunta()
+	{
+		modelo.Preguntas.Add(new PreguntaEncuestaEdicionDto
+		{
+			Orden = modelo.Preguntas.Count + 1,
+			Tipo = "Texto"
+		});
+	}
+
+	private void EliminarPregunta(PreguntaEncuestaEdicionDto pregunta)
+	{
+		modelo.Preguntas.Remove(pregunta);
+		ReordenarPreguntas();
+	}
+
+	private void AgregarOpcion(PreguntaEncuestaEdicionDto pregunta)
+	{
+		pregunta.Opciones.Add(new OpcionPreguntaEdicionDto { Orden = pregunta.Opciones.Count });
+	}
+
+	private void EliminarOpcion(PreguntaEncuestaEdicionDto pregunta, OpcionPreguntaEdicionDto opcion)
+	{
+		pregunta.Opciones.Remove(opcion);
+		for (var index = 0; index < pregunta.Opciones.Count; index++)
+		{
+			pregunta.Opciones[index].Orden = index;
+		}
+	}
+
+	private static void NormalizarTipo(PreguntaEncuestaEdicionDto pregunta)
+	{
+		if (pregunta.Tipo == "SiNo")
+		{
+			pregunta.Opciones = new List<OpcionPreguntaEdicionDto>
+			{
+				new() { Texto = "Sí", Orden = 0 },
+				new() { Texto = "No", Orden = 1 }
+			};
+		}
+		else if (pregunta.Opciones.Count == 0 && pregunta.Tipo is "OpcionUnica" or "OpcionMultiple" or "Escala")
+		{
+			pregunta.Opciones.Add(new OpcionPreguntaEdicionDto { Orden = 0 });
+		}
+	}
+
+	private void ReordenarPreguntas()
+	{
+		for (var index = 0; index < modelo.Preguntas.Count; index++)
+		{
+			modelo.Preguntas[index].Orden = index + 1;
+		}
+	}
+
+	private void LimpiarMensajes()
+	{
+		error = null;
+		mensaje = null;
+	}
+
+	private static string MensajeSeguro(Exception exception) => exception switch
+	{
+		UnauthorizedAccessException or ArgumentException or InvalidOperationException or KeyNotFoundException => exception.Message,
+		_ => "Ocurrió un error al procesar la encuesta. Intenta de nuevo."
+	};
+
+	private static EncuestaEdicionDto MapearEdicion(Encuesta encuesta) => new()
+	{
+		IdEncuesta = encuesta.IdEncuesta,
+		Titulo = encuesta.Titulo,
+		Descripcion = encuesta.Descripcion,
+		Preguntas = encuesta.Preguntas.OrderBy(p => p.Orden).Select(p => new PreguntaEncuestaEdicionDto
+		{
+			IdPregunta = p.IdPregunta,
+			Texto = p.Texto,
+			Tipo = p.Tipo,
+			EsObligatoria = p.EsObligatoria,
+			Orden = p.Orden,
+			TieneCondicion = p.Condicion is not null,
+			Opciones = p.Opciones.OrderBy(o => o.Orden).Select(o => new OpcionPreguntaEdicionDto
+			{
+				IdOpcion = o.IdOpcion,
+				Texto = o.Texto,
+				Orden = o.Orden
+			}).ToList(),
+			Condicion = p.Condicion is null ? new CondicionPreguntaEdicionDto() : new CondicionPreguntaEdicionDto
+			{
+				TerminoBusqueda = p.Condicion.TerminoBusqueda,
+				AnioEgresoDesde = p.Condicion.AnioEgresoDesde,
+				AnioEgresoHasta = p.Condicion.AnioEgresoHasta,
+				SituacionLaboral = p.Condicion.SituacionLaboral,
+				Sector = p.Condicion.Sector,
+				NivelEstudioActual = p.Condicion.NivelEstudioActual,
+				InstitucionActual = p.Condicion.InstitucionActual,
+				Ciudad = p.Condicion.Ciudad,
+				Estado = p.Condicion.Estado,
+				Pais = p.Condicion.Pais,
+				SoloDesactualizados = p.Condicion.SoloDesactualizados
+			}
+		}).ToList()
+	};
+}

@@ -21,6 +21,7 @@ namespace Follower.Models
         //1:N el programa tiene muchos egresados
         public ICollection<ProgramaResponsable> Responsables { get; set; } = new List<ProgramaResponsable>();
         public ICollection<SeccionPersonalizada> SeccionPersonalizadas { get; set; } = new List<SeccionPersonalizada>();
+        public ICollection<Encuesta> Encuestas { get; set; } = new List<Encuesta>();
         
 
 

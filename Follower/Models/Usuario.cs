@@ -21,6 +21,8 @@ namespace Follower.Models
         [Required]
         public int IdRol { get; set; }
 
+        public bool Activo { get; set; } = true;
+
         [ForeignKey(nameof(IdRol))]
         public Rol Rol { get; set; } = null!;
 
@@ -28,6 +30,7 @@ namespace Follower.Models
 
         //Programa que administra (rp)
         public ICollection<ProgramaResponsable> ProgramasAsignados { get; set; } = new List<ProgramaResponsable>();
+        public ICollection<Encuesta> EncuestasCreadas { get; set; } = new List<Encuesta>();
 
 
 

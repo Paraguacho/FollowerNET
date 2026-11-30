@@ -22,6 +22,35 @@ namespace Follower.Migrations
 
             MySqlModelBuilderExtensions.AutoIncrementColumns(modelBuilder);
 
+            modelBuilder.Entity("Follower.Models.AvisoPrivacidadVersion", b =>
+                {
+                    b.Property<int>("IdAvisoPrivacidadVersion")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("IdAvisoPrivacidadVersion"));
+
+                    b.Property<bool>("EsVigente")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<DateTime>("FechaVigencia")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("RutaDocumento")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("varchar(500)");
+
+                    b.Property<string>("Version")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("varchar(50)");
+
+                    b.HasKey("IdAvisoPrivacidadVersion");
+
+                    b.ToTable("Avisos_Privacidad_Versiones");
+                });
+
             modelBuilder.Entity("Follower.Models.CampoPersonalizado", b =>
                 {
                     b.Property<int>("IdCampo")
@@ -91,6 +120,97 @@ namespace Follower.Migrations
                     b.HasIndex("ProductividadId");
 
                     b.ToTable("Coautores_Productos");
+                });
+
+            modelBuilder.Entity("Follower.Models.CompetenciaEgresado", b =>
+                {
+                    b.Property<int>("IdCompetencia")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("IdCompetencia"));
+
+                    b.Property<string>("Descripcion")
+                        .HasMaxLength(1000)
+                        .HasColumnType("varchar(1000)");
+
+                    b.Property<int>("IdEgresado")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Nivel")
+                        .HasMaxLength(50)
+                        .HasColumnType("varchar(50)");
+
+                    b.Property<string>("Nombre")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("varchar(150)");
+
+                    b.HasKey("IdCompetencia");
+
+                    b.HasIndex("IdEgresado");
+
+                    b.ToTable("Competencias_Egresados");
+                });
+
+            modelBuilder.Entity("Follower.Models.CondicionPregunta", b =>
+                {
+                    b.Property<int>("IdCondicion")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("IdCondicion"));
+
+                    b.Property<int?>("AnioEgresoDesde")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("AnioEgresoHasta")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Ciudad")
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)");
+
+                    b.Property<string>("Estado")
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)");
+
+                    b.Property<int>("IdPregunta")
+                        .HasColumnType("int");
+
+                    b.Property<string>("InstitucionActual")
+                        .HasMaxLength(200)
+                        .HasColumnType("varchar(200)");
+
+                    b.Property<string>("NivelEstudioActual")
+                        .HasMaxLength(150)
+                        .HasColumnType("varchar(150)");
+
+                    b.Property<string>("Pais")
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)");
+
+                    b.Property<string>("Sector")
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)");
+
+                    b.Property<string>("SituacionLaboral")
+                        .HasMaxLength(150)
+                        .HasColumnType("varchar(150)");
+
+                    b.Property<bool>("SoloDesactualizados")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<string>("TerminoBusqueda")
+                        .HasMaxLength(150)
+                        .HasColumnType("varchar(150)");
+
+                    b.HasKey("IdCondicion");
+
+                    b.HasIndex("IdPregunta")
+                        .IsUnique();
+
+                    b.ToTable("Condiciones_Pregunta");
                 });
 
             modelBuilder.Entity("Follower.Models.ContribucionSocial", b =>
@@ -202,6 +322,9 @@ namespace Follower.Migrations
                         .HasMaxLength(255)
                         .HasColumnType("varchar(255)");
 
+                    b.Property<int?>("IdAvisoPrivacidadVersion")
+                        .HasColumnType("int");
+
                     b.Property<int>("IdPrograma")
                         .HasColumnType("int");
 
@@ -234,6 +357,8 @@ namespace Follower.Migrations
 
                     b.HasKey("IdEgresado");
 
+                    b.HasIndex("IdAvisoPrivacidadVersion");
+
                     b.HasIndex("IdPrograma");
 
                     b.HasIndex("IdUsuario")
@@ -242,6 +367,99 @@ namespace Follower.Migrations
                     b.HasIndex("IdUsuarioResolvio");
 
                     b.ToTable("Egresados");
+                });
+
+            modelBuilder.Entity("Follower.Models.Encuesta", b =>
+                {
+                    b.Property<int>("IdEncuesta")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("IdEncuesta"));
+
+                    b.Property<string>("Descripcion")
+                        .HasMaxLength(2000)
+                        .HasColumnType("varchar(2000)");
+
+                    b.Property<string>("Estado")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)");
+
+                    b.Property<DateTime?>("FechaCierre")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<DateTime>("FechaCreacion")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<DateTime?>("FechaPublicacion")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<int>("IdPrograma")
+                        .HasColumnType("int");
+
+                    b.Property<int>("IdUsuarioCreador")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Titulo")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("varchar(200)");
+
+                    b.HasKey("IdEncuesta");
+
+                    b.HasIndex("IdPrograma");
+
+                    b.HasIndex("IdUsuarioCreador");
+
+                    b.ToTable("Encuestas");
+                });
+
+            modelBuilder.Entity("Follower.Models.EvidenciaPerfil", b =>
+                {
+                    b.Property<int>("IdEvidencia")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("IdEvidencia"));
+
+                    b.Property<DateTime>("FechaCarga")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<int>("IdEgresado")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("IdRegistroRelacionado")
+                        .HasColumnType("int");
+
+                    b.Property<string>("NombreArchivo")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("varchar(255)");
+
+                    b.Property<string>("RutaArchivo")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("varchar(500)");
+
+                    b.Property<string>("Seccion")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("varchar(50)");
+
+                    b.Property<long>("TamanoBytes")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("TipoContenido")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)");
+
+                    b.HasKey("IdEvidencia");
+
+                    b.HasIndex("IdEgresado");
+
+                    b.ToTable("Evidencias_Perfil");
                 });
 
             modelBuilder.Entity("Follower.Models.ExperienciaLaboral", b =>
@@ -388,6 +606,32 @@ namespace Follower.Migrations
                     b.ToTable("Opciones_Catalogo_Campo");
                 });
 
+            modelBuilder.Entity("Follower.Models.OpcionPreguntaEncuesta", b =>
+                {
+                    b.Property<int>("IdOpcion")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("IdOpcion"));
+
+                    b.Property<int>("IdPregunta")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Orden")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Texto")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("varchar(300)");
+
+                    b.HasKey("IdOpcion");
+
+                    b.HasIndex("IdPregunta");
+
+                    b.ToTable("Opciones_Pregunta_Encuesta");
+                });
+
             modelBuilder.Entity("Follower.Models.PerfilAcademico", b =>
                 {
                     b.Property<int>("Id")
@@ -402,6 +646,10 @@ namespace Follower.Migrations
 
                     b.Property<int>("EgresadoId")
                         .HasColumnType("int");
+
+                    b.Property<string>("Facebook")
+                        .HasMaxLength(255)
+                        .HasColumnType("varchar(255)");
 
                     b.Property<string>("GoogleScholar")
                         .HasMaxLength(255)
@@ -429,6 +677,40 @@ namespace Follower.Migrations
                         .IsUnique();
 
                     b.ToTable("Perfiles_Academicos");
+                });
+
+            modelBuilder.Entity("Follower.Models.PreguntaEncuesta", b =>
+                {
+                    b.Property<int>("IdPregunta")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("IdPregunta"));
+
+                    b.Property<bool>("EsObligatoria")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<int>("IdEncuesta")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Orden")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Texto")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("varchar(1000)");
+
+                    b.Property<string>("Tipo")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)");
+
+                    b.HasKey("IdPregunta");
+
+                    b.HasIndex("IdEncuesta");
+
+                    b.ToTable("Preguntas_Encuesta");
                 });
 
             modelBuilder.Entity("Follower.Models.ProductividadCientifica", b =>
@@ -640,6 +922,76 @@ namespace Follower.Migrations
                     b.ToTable("Reconocomientos_Academicos");
                 });
 
+            modelBuilder.Entity("Follower.Models.RespuestaEncuesta", b =>
+                {
+                    b.Property<int>("IdRespuestaEncuesta")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("IdRespuestaEncuesta"));
+
+                    b.Property<DateTime>("FechaRespuesta")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<int>("IdEgresado")
+                        .HasColumnType("int");
+
+                    b.Property<int>("IdEncuesta")
+                        .HasColumnType("int");
+
+                    b.HasKey("IdRespuestaEncuesta");
+
+                    b.HasIndex("IdEgresado");
+
+                    b.HasIndex("IdEncuesta", "IdEgresado")
+                        .IsUnique();
+
+                    b.ToTable("Respuestas_Encuesta");
+                });
+
+            modelBuilder.Entity("Follower.Models.RespuestaOpcionPregunta", b =>
+                {
+                    b.Property<int>("IdRespuestaPregunta")
+                        .HasColumnType("int");
+
+                    b.Property<int>("IdOpcion")
+                        .HasColumnType("int");
+
+                    b.HasKey("IdRespuestaPregunta", "IdOpcion");
+
+                    b.HasIndex("IdOpcion");
+
+                    b.ToTable("Respuestas_Opciones_Pregunta");
+                });
+
+            modelBuilder.Entity("Follower.Models.RespuestaPregunta", b =>
+                {
+                    b.Property<int>("IdRespuestaPregunta")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("IdRespuestaPregunta"));
+
+                    b.Property<int>("IdPregunta")
+                        .HasColumnType("int");
+
+                    b.Property<int>("IdRespuestaEncuesta")
+                        .HasColumnType("int");
+
+                    b.Property<string>("ValorTexto")
+                        .HasMaxLength(4000)
+                        .HasColumnType("varchar(4000)");
+
+                    b.HasKey("IdRespuestaPregunta");
+
+                    b.HasIndex("IdPregunta");
+
+                    b.HasIndex("IdRespuestaEncuesta", "IdPregunta")
+                        .IsUnique();
+
+                    b.ToTable("Respuestas_Pregunta");
+                });
+
             modelBuilder.Entity("Follower.Models.ResumenProductividad", b =>
                 {
                     b.Property<int>("IdResumen")
@@ -764,6 +1116,11 @@ namespace Follower.Migrations
 
                     MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("IdUsuario"));
 
+                    b.Property<bool>("Activo")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("tinyint(1)")
+                        .HasDefaultValue(true);
+
                     b.Property<string>("ContrasenaHash")
                         .IsRequired()
                         .HasMaxLength(265)
@@ -835,6 +1192,28 @@ namespace Follower.Migrations
                     b.Navigation("Productividad");
                 });
 
+            modelBuilder.Entity("Follower.Models.CompetenciaEgresado", b =>
+                {
+                    b.HasOne("Follower.Models.Egresado", "Egresado")
+                        .WithMany("Competencias")
+                        .HasForeignKey("IdEgresado")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Egresado");
+                });
+
+            modelBuilder.Entity("Follower.Models.CondicionPregunta", b =>
+                {
+                    b.HasOne("Follower.Models.PreguntaEncuesta", "Pregunta")
+                        .WithOne("Condicion")
+                        .HasForeignKey("Follower.Models.CondicionPregunta", "IdPregunta")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Pregunta");
+                });
+
             modelBuilder.Entity("Follower.Models.ContribucionSocial", b =>
                 {
                     b.HasOne("Follower.Models.Egresado", "Egresado")
@@ -848,6 +1227,11 @@ namespace Follower.Migrations
 
             modelBuilder.Entity("Follower.Models.Egresado", b =>
                 {
+                    b.HasOne("Follower.Models.AvisoPrivacidadVersion", "AvisoPrivacidadAceptado")
+                        .WithMany("EgresadosAceptantes")
+                        .HasForeignKey("IdAvisoPrivacidadVersion")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("Follower.Models.ProgramaEducativo", "ProgramaEducativo")
                         .WithMany()
                         .HasForeignKey("IdPrograma")
@@ -865,11 +1249,43 @@ namespace Follower.Migrations
                         .HasForeignKey("IdUsuarioResolvio")
                         .OnDelete(DeleteBehavior.Restrict);
 
+                    b.Navigation("AvisoPrivacidadAceptado");
+
                     b.Navigation("ProgramaEducativo");
 
                     b.Navigation("Usuario");
 
                     b.Navigation("UsuarioResolvio");
+                });
+
+            modelBuilder.Entity("Follower.Models.Encuesta", b =>
+                {
+                    b.HasOne("Follower.Models.ProgramaEducativo", "ProgramaEducativo")
+                        .WithMany("Encuestas")
+                        .HasForeignKey("IdPrograma")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Follower.Models.Usuario", "UsuarioCreador")
+                        .WithMany("EncuestasCreadas")
+                        .HasForeignKey("IdUsuarioCreador")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("ProgramaEducativo");
+
+                    b.Navigation("UsuarioCreador");
+                });
+
+            modelBuilder.Entity("Follower.Models.EvidenciaPerfil", b =>
+                {
+                    b.HasOne("Follower.Models.Egresado", "Egresado")
+                        .WithMany("EvidenciasPerfil")
+                        .HasForeignKey("IdEgresado")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Egresado");
                 });
 
             modelBuilder.Entity("Follower.Models.ExperienciaLaboral", b =>
@@ -905,6 +1321,17 @@ namespace Follower.Migrations
                     b.Navigation("CampoPersonalizado");
                 });
 
+            modelBuilder.Entity("Follower.Models.OpcionPreguntaEncuesta", b =>
+                {
+                    b.HasOne("Follower.Models.PreguntaEncuesta", "Pregunta")
+                        .WithMany("Opciones")
+                        .HasForeignKey("IdPregunta")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Pregunta");
+                });
+
             modelBuilder.Entity("Follower.Models.PerfilAcademico", b =>
                 {
                     b.HasOne("Follower.Models.Egresado", "Egresado")
@@ -914,6 +1341,17 @@ namespace Follower.Migrations
                         .IsRequired();
 
                     b.Navigation("Egresado");
+                });
+
+            modelBuilder.Entity("Follower.Models.PreguntaEncuesta", b =>
+                {
+                    b.HasOne("Follower.Models.Encuesta", "Encuesta")
+                        .WithMany("Preguntas")
+                        .HasForeignKey("IdEncuesta")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Encuesta");
                 });
 
             modelBuilder.Entity("Follower.Models.ProductividadCientifica", b =>
@@ -966,6 +1404,63 @@ namespace Follower.Migrations
                         .IsRequired();
 
                     b.Navigation("Egresado");
+                });
+
+            modelBuilder.Entity("Follower.Models.RespuestaEncuesta", b =>
+                {
+                    b.HasOne("Follower.Models.Egresado", "Egresado")
+                        .WithMany("RespuestasEncuestas")
+                        .HasForeignKey("IdEgresado")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Follower.Models.Encuesta", "Encuesta")
+                        .WithMany("Respuestas")
+                        .HasForeignKey("IdEncuesta")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Egresado");
+
+                    b.Navigation("Encuesta");
+                });
+
+            modelBuilder.Entity("Follower.Models.RespuestaOpcionPregunta", b =>
+                {
+                    b.HasOne("Follower.Models.OpcionPreguntaEncuesta", "Opcion")
+                        .WithMany()
+                        .HasForeignKey("IdOpcion")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Follower.Models.RespuestaPregunta", "RespuestaPregunta")
+                        .WithMany("OpcionesSeleccionadas")
+                        .HasForeignKey("IdRespuestaPregunta")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Opcion");
+
+                    b.Navigation("RespuestaPregunta");
+                });
+
+            modelBuilder.Entity("Follower.Models.RespuestaPregunta", b =>
+                {
+                    b.HasOne("Follower.Models.PreguntaEncuesta", "Pregunta")
+                        .WithMany("Respuestas")
+                        .HasForeignKey("IdPregunta")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Follower.Models.RespuestaEncuesta", "RespuestaEncuesta")
+                        .WithMany("Respuestas")
+                        .HasForeignKey("IdRespuestaEncuesta")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Pregunta");
+
+                    b.Navigation("RespuestaEncuesta");
                 });
 
             modelBuilder.Entity("Follower.Models.ResumenProductividad", b =>
@@ -1031,6 +1526,11 @@ namespace Follower.Migrations
                     b.Navigation("Egresado");
                 });
 
+            modelBuilder.Entity("Follower.Models.AvisoPrivacidadVersion", b =>
+                {
+                    b.Navigation("EgresadosAceptantes");
+                });
+
             modelBuilder.Entity("Follower.Models.CampoPersonalizado", b =>
                 {
                     b.Navigation("Opciones");
@@ -1040,7 +1540,11 @@ namespace Follower.Migrations
 
             modelBuilder.Entity("Follower.Models.Egresado", b =>
                 {
+                    b.Navigation("Competencias");
+
                     b.Navigation("ContribucionesSociales");
+
+                    b.Navigation("EvidenciasPerfil");
 
                     b.Navigation("ExperienciasLaborales");
 
@@ -1055,6 +1559,8 @@ namespace Follower.Migrations
 
                     b.Navigation("ReconocimientosAcademicos");
 
+                    b.Navigation("RespuestasEncuestas");
+
                     b.Navigation("ResumenProductividad")
                         .IsRequired();
 
@@ -1064,6 +1570,22 @@ namespace Follower.Migrations
                     b.Navigation("ValoresCamposPersonalizados");
                 });
 
+            modelBuilder.Entity("Follower.Models.Encuesta", b =>
+                {
+                    b.Navigation("Preguntas");
+
+                    b.Navigation("Respuestas");
+                });
+
+            modelBuilder.Entity("Follower.Models.PreguntaEncuesta", b =>
+                {
+                    b.Navigation("Condicion");
+
+                    b.Navigation("Opciones");
+
+                    b.Navigation("Respuestas");
+                });
+
             modelBuilder.Entity("Follower.Models.ProductividadCientifica", b =>
                 {
                     b.Navigation("Coautores");
@@ -1071,9 +1593,21 @@ namespace Follower.Migrations
 
             modelBuilder.Entity("Follower.Models.ProgramaEducativo", b =>
                 {
+                    b.Navigation("Encuestas");
+
                     b.Navigation("Responsables");
 
                     b.Navigation("SeccionPersonalizadas");
+                });
+
+            modelBuilder.Entity("Follower.Models.RespuestaEncuesta", b =>
+                {
+                    b.Navigation("Respuestas");
+                });
+
+            modelBuilder.Entity("Follower.Models.RespuestaPregunta", b =>
+                {
+                    b.Navigation("OpcionesSeleccionadas");
                 });
 
             modelBuilder.Entity("Follower.Models.Rol", b =>
@@ -1089,6 +1623,8 @@ namespace Follower.Migrations
             modelBuilder.Entity("Follower.Models.Usuario", b =>
                 {
                     b.Navigation("Egresado");
+
+                    b.Navigation("EncuestasCreadas");
 
                     b.Navigation("ProgramasAsignados");
                 });

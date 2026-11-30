@@ -69,6 +69,10 @@ namespace Follower.Models
 
         public int? IdUsuarioResolvio { get; set; }
 
+        public int? IdAvisoPrivacidadVersion { get; set; }
+
+        public AvisoPrivacidadVersion? AvisoPrivacidadAceptado { get; set; }
+
         [ForeignKey(nameof(IdUsuarioResolvio))]
         public Usuario? UsuarioResolvio { get; set; }
 
@@ -87,6 +91,9 @@ namespace Follower.Models
         public ICollection<ProyectoInvestigacion> ProyectosInvestigacion { get; set; }
         public ICollection<ReconocimientoAcademico> ReconocimientosAcademicos { get; set; }
         public ICollection<ContribucionSocial> ContribucionesSociales { get; set; }
+        public ICollection<RespuestaEncuesta> RespuestasEncuestas { get; set; } = new List<RespuestaEncuesta>();
+        public ICollection<CompetenciaEgresado> Competencias { get; set; } = new List<CompetenciaEgresado>();
+        public ICollection<EvidenciaPerfil> EvidenciasPerfil { get; set; } = new List<EvidenciaPerfil>();
         public Egresado()
         {
             PerfilAcademico = new PerfilAcademico();

@@ -65,6 +65,18 @@ namespace Follower.Repositories
                 .FirstOrDefaultAsync(cancellationToken);
         }
 
+        public Task<int?> ObtenerProgramaDeEgresadoAsync(
+            int idEgresado,
+            int idUsuario,
+            CancellationToken cancellationToken = default)
+        {
+            return _context.Egresados
+                .AsNoTracking()
+                .Where(e => e.IdEgresado == idEgresado && e.IdUsuario == idUsuario)
+                .Select(e => (int?)e.IdPrograma)
+                .SingleOrDefaultAsync(cancellationToken);
+        }
+
         // HU3.2 / HU3.3
         // Flujo: ejecuta el comando, recorre el lector y aplica la función de mapeo a cada fila.
         // Función: retorna filas de búsqueda u opciones tipadas al servicio.

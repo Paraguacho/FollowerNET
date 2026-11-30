@@ -37,7 +37,7 @@ CREATE TABLE `__efmigrationshistory` (
 
 LOCK TABLES `__efmigrationshistory` WRITE;
 /*!40000 ALTER TABLE `__efmigrationshistory` DISABLE KEYS */;
-INSERT INTO `__efmigrationshistory` VALUES ('20261030091206_InicialSeguridadYRutasSaaS','10.0.14'),('20261101030336_AgregarMotivoRechazo','10.0.14'),('20261105232002_AgregarPerfilAcademico','10.0.14'),('20261105234852_cambioNombre','10.0.14'),('20261106073224_AgregarTrayectoriaEgresado','10.0.14'),('20261106075203_CorreccionNombre','10.0.14'),('20261106080803_correccionnombre2','10.0.14'),('20261106083825_formacionActual','10.0.14'),('20261110233717_AgregarProductividad','10.0.14'),('20261110233904_AgregarProductividadF','10.0.14');
+INSERT INTO `__efmigrationshistory` VALUES ('20261030091206_InicialSeguridadYRutasSaaS','10.0.14'),('20261101030336_AgregarMotivoRechazo','10.0.14'),('20261105232002_AgregarPerfilAcademico','10.0.14'),('20261105234852_cambioNombre','10.0.14'),('20261106073224_AgregarTrayectoriaEgresado','10.0.14'),('20261106075203_CorreccionNombre','10.0.14'),('20261106080803_correccionnombre2','10.0.14'),('20261106083825_formacionActual','10.0.14'),('20261110233717_AgregarProductividad','10.0.14'),('20261110233904_AgregarProductividadF','10.0.14'),('20261112205957_cambioModelProductividad','10.0.14');
 /*!40000 ALTER TABLE `__efmigrationshistory` ENABLE KEYS */;
 UNLOCK TABLES;
 
@@ -169,7 +169,7 @@ CREATE TABLE `egresados` (
   CONSTRAINT `FK_Egresados_Programas_Educativos_IdPrograma` FOREIGN KEY (`IdPrograma`) REFERENCES `programas_educativos` (`IdPrograma`) ON DELETE CASCADE,
   CONSTRAINT `FK_Egresados_Usuarios_IdUsuario` FOREIGN KEY (`IdUsuario`) REFERENCES `usuarios` (`IdUsuario`) ON DELETE CASCADE,
   CONSTRAINT `FK_Egresados_Usuarios_IdUsuarioResolvio` FOREIGN KEY (`IdUsuarioResolvio`) REFERENCES `usuarios` (`IdUsuario`) ON DELETE RESTRICT
-) ENGINE=InnoDB AUTO_INCREMENT=3 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=2 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
@@ -178,7 +178,7 @@ CREATE TABLE `egresados` (
 
 LOCK TABLES `egresados` WRITE;
 /*!40000 ALTER TABLE `egresados` DISABLE KEYS */;
-INSERT INTO `egresados` VALUES (1,2,1,'Aprobado','Privado','Sebastián','Martínez','Soqui',NULL,NULL,NULL,NULL,NULL,NULL,NULL,0,NULL,'2026-11-11 20:49:10.000000',NULL,NULL,'2026-11-11 20:49:10.000000',NULL),(2,3,2,'Aprobado','Privado','David Elier','Campa','Chaparro',NULL,NULL,2027,NULL,NULL,NULL,NULL,0,'2026-11-13 01:32:27.108181','2026-11-13 01:32:27.108215','2026-11-12 18:35:52.651874',1000,'2026-11-13 01:32:27.108246',NULL);
+INSERT INTO `egresados` VALUES (1,2,1,'Aprobado','Privado','Sebastián','Martínez','Soqui',NULL,NULL,NULL,NULL,NULL,NULL,NULL,0,NULL,'2026-11-29 21:01:25.000000',NULL,NULL,'2026-11-29 21:01:25.000000',NULL);
 /*!40000 ALTER TABLE `egresados` ENABLE KEYS */;
 UNLOCK TABLES;
 
@@ -300,7 +300,7 @@ CREATE TABLE `perfiles_academicos` (
   PRIMARY KEY (`Id`),
   UNIQUE KEY `IX_Perfiles_Academicos_EgresadoId` (`EgresadoId`),
   CONSTRAINT `FK_Perfiles_Academicos_Egresados_EgresadoId` FOREIGN KEY (`EgresadoId`) REFERENCES `egresados` (`IdEgresado`) ON DELETE CASCADE
-) ENGINE=InnoDB AUTO_INCREMENT=2 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
@@ -309,7 +309,6 @@ CREATE TABLE `perfiles_academicos` (
 
 LOCK TABLES `perfiles_academicos` WRITE;
 /*!40000 ALTER TABLE `perfiles_academicos` DISABLE KEYS */;
-INSERT INTO `perfiles_academicos` VALUES (1,2,NULL,NULL,NULL,NULL,NULL,NULL);
 /*!40000 ALTER TABLE `perfiles_academicos` ENABLE KEYS */;
 UNLOCK TABLES;
 
@@ -333,6 +332,7 @@ CREATE TABLE `productividades_cientificas` (
   `Participacion` varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci DEFAULT NULL,
   `ArchivoPdf` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci DEFAULT NULL,
   `NombreProfesorMied` varchar(200) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci DEFAULT NULL,
+  `ParticipoProfesorMied` tinyint(1) NOT NULL DEFAULT '0',
   PRIMARY KEY (`IdProductividad`),
   KEY `IX_Productividades_Cientificas_EgresadoId` (`EgresadoId`),
   CONSTRAINT `FK_Productividades_Cientificas_Egresados_EgresadoId` FOREIGN KEY (`EgresadoId`) REFERENCES `egresados` (`IdEgresado`) ON DELETE CASCADE
@@ -360,7 +360,7 @@ CREATE TABLE `programas_educativos` (
   `NombrePrograma` varchar(150) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL,
   `Siglas` varchar(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL DEFAULT '',
   PRIMARY KEY (`IdPrograma`)
-) ENGINE=InnoDB AUTO_INCREMENT=3 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=2 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
@@ -369,7 +369,7 @@ CREATE TABLE `programas_educativos` (
 
 LOCK TABLES `programas_educativos` WRITE;
 /*!40000 ALTER TABLE `programas_educativos` DISABLE KEYS */;
-INSERT INTO `programas_educativos` VALUES (1,'Maestría en Investigación Educativa','MIED'),(2,'Ingeniero de software','ISW');
+INSERT INTO `programas_educativos` VALUES (1,'Maestría en Innovación Educativa','MIED');
 /*!40000 ALTER TABLE `programas_educativos` ENABLE KEYS */;
 UNLOCK TABLES;
 
@@ -390,7 +390,7 @@ CREATE TABLE `programas_responsables` (
   KEY `IX_Programas_Responsables_IdUsuario` (`IdUsuario`),
   CONSTRAINT `FK_Programas_Responsables_Programas_Educativos_IdPrograma` FOREIGN KEY (`IdPrograma`) REFERENCES `programas_educativos` (`IdPrograma`) ON DELETE CASCADE,
   CONSTRAINT `FK_Programas_Responsables_Usuarios_IdUsuario` FOREIGN KEY (`IdUsuario`) REFERENCES `usuarios` (`IdUsuario`) ON DELETE CASCADE
-) ENGINE=InnoDB AUTO_INCREMENT=1001 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=2 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
@@ -399,7 +399,7 @@ CREATE TABLE `programas_responsables` (
 
 LOCK TABLES `programas_responsables` WRITE;
 /*!40000 ALTER TABLE `programas_responsables` DISABLE KEYS */;
-INSERT INTO `programas_responsables` VALUES (1,1,1,'2026-11-11 20:49:10.000000'),(1000,2,1000,'2026-11-12 00:00:00.000000');
+INSERT INTO `programas_responsables` VALUES (1,1,1,'2026-11-29 21:01:25.000000');
 /*!40000 ALTER TABLE `programas_responsables` ENABLE KEYS */;
 UNLOCK TABLES;
 
@@ -485,7 +485,7 @@ CREATE TABLE `resumenes_productividad` (
   PRIMARY KEY (`IdResumen`),
   UNIQUE KEY `IX_Resumenes_Productividad_EgresadoId` (`EgresadoId`),
   CONSTRAINT `FK_Resumenes_Productividad_Egresados_EgresadoId` FOREIGN KEY (`EgresadoId`) REFERENCES `egresados` (`IdEgresado`) ON DELETE CASCADE
-) ENGINE=InnoDB AUTO_INCREMENT=2 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
@@ -494,7 +494,6 @@ CREATE TABLE `resumenes_productividad` (
 
 LOCK TABLES `resumenes_productividad` WRITE;
 /*!40000 ALTER TABLE `resumenes_productividad` DISABLE KEYS */;
-INSERT INTO `resumenes_productividad` VALUES (1,2,0,0,0,0);
 /*!40000 ALTER TABLE `resumenes_productividad` ENABLE KEYS */;
 UNLOCK TABLES;
 
@@ -569,7 +568,7 @@ CREATE TABLE `situaciones_laborales` (
   PRIMARY KEY (`IdSituacionLaboral`),
   UNIQUE KEY `IX_Situaciones_Laborales_EgresadoId` (`EgresadoId`),
   CONSTRAINT `FK_Situaciones_Laborales_Egresados_EgresadoId` FOREIGN KEY (`EgresadoId`) REFERENCES `egresados` (`IdEgresado`) ON DELETE CASCADE
-) ENGINE=InnoDB AUTO_INCREMENT=2 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
@@ -578,7 +577,6 @@ CREATE TABLE `situaciones_laborales` (
 
 LOCK TABLES `situaciones_laborales` WRITE;
 /*!40000 ALTER TABLE `situaciones_laborales` DISABLE KEYS */;
-INSERT INTO `situaciones_laborales` VALUES (1,2,NULL,0,0,0,0,0,0);
 /*!40000 ALTER TABLE `situaciones_laborales` ENABLE KEYS */;
 UNLOCK TABLES;
 
@@ -598,7 +596,7 @@ CREATE TABLE `usuarios` (
   UNIQUE KEY `IX_Usuarios_Correo` (`Correo`),
   KEY `IX_Usuarios_IdRol` (`IdRol`),
   CONSTRAINT `FK_Usuarios_Roles_IdRol` FOREIGN KEY (`IdRol`) REFERENCES `roles` (`IdRol`) ON DELETE CASCADE
-) ENGINE=InnoDB AUTO_INCREMENT=1001 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=3 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
@@ -607,7 +605,7 @@ CREATE TABLE `usuarios` (
 
 LOCK TABLES `usuarios` WRITE;
 /*!40000 ALTER TABLE `usuarios` DISABLE KEYS */;
-INSERT INTO `usuarios` VALUES (1,'responsable@itson.edu.mx','admin123',1),(2,'egresado@ejemplo.com','egresado123',2),(3,'david@gmail.com','xr471112',2),(1000,'isw@itson.edu.mx','asd',1);
+INSERT INTO `usuarios` VALUES (1,'coordinador.mied@itson.edu.mx','contrasena',1),(2,'egresado@gmail.com','contrasena',2);
 /*!40000 ALTER TABLE `usuarios` ENABLE KEYS */;
 UNLOCK TABLES;
 
@@ -649,4 +647,4 @@ UNLOCK TABLES;
 /*!40101 SET COLLATION_CONNECTION=@OLD_COLLATION_CONNECTION */;
 /*!40111 SET SQL_NOTES=@OLD_SQL_NOTES */;
 
--- Dump completed on 2026-11-12 20:45:31
+-- Dump completed on 2026-11-29 21:28:45
