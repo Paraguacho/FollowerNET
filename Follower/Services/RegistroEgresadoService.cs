@@ -24,11 +24,15 @@ namespace Follower.Services
 
         // Función: registra la cuenta y el perfil inicial de un egresado.
         // Flujo: detecta correos duplicados, crea las entidades con estado inicial y solicita su persistencia transaccional.
-        public async Task<RegistroResultadoDto> RegistrarAsync(RegistroEgresadoDto modelo)
+        public async Task<RegistroResultadoDto> RegistrarEgresadoAsync(RegistroEgresadoDto modelo)
         {
             if (await _repository.ExisteCorreoAsync(modelo.Correo))
             {
-                return new RegistroResultadoDto { CorreoRegistrado = true };
+                return new RegistroResultadoDto
+                {
+                    CorreoRegistrado = true,
+                    MensajeError = "Este correo electrónico ya se encuentra registrado."
+                };
             }
 
             var ahora = DateTime.UtcNow;

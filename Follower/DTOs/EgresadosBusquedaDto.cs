@@ -35,6 +35,13 @@ namespace Follower.DTOs
         public IReadOnlyList<string> NivelesEstudio { get; init; } = Array.Empty<string>();
     }
 
+    public class ProgramaAutorizadoDto
+    {
+        public int IdPrograma { get; set; }
+        public string Siglas { get; set; } = string.Empty;
+        public string NombrePrograma { get; set; } = string.Empty;
+    }
+
     public sealed class EgresadosBusquedaFilaDto
     {
         public int IdEgresado { get; init; }

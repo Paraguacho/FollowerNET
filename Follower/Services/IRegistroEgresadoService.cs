@@ -11,6 +11,6 @@ namespace Follower.Services
 
         // Función: procesa la solicitud de registro de un egresado.
         // Flujo: comprueba que el correo no exista, construye las entidades iniciales y delega su persistencia.
-        Task<RegistroResultadoDto> RegistrarAsync(RegistroEgresadoDto modelo);
+        Task<RegistroResultadoDto> RegistrarEgresadoAsync(RegistroEgresadoDto modelo);
     }
 }

@@ -4,5 +4,6 @@ namespace Follower.DTOs
     {
         public bool Exitoso { get; set; }
         public bool CorreoRegistrado { get; set; }
+        public string? MensajeError { get; set; }
     }
 }

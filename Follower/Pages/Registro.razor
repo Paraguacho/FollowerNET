@@ -1,9 +1,9 @@
 ﻿@page "/registro"
-@using Microsoft.EntityFrameworkCore;
 @layout MainLayout
-@inject Follower.Data.ApplicationDbContext DbContext
-
-<!-- Barra superior -->
+@inject Follower.Services.IRegistroEgresadoService RegistroService
+@inject NavigationManager Navigation
+@using Microsoft.AspNetCore.Components.Authorization
+@inject AuthenticationStateProvider authStateProvider
 
 @if (registroExitoso)
 {
@@ -19,17 +19,14 @@
                 Tu registro está en estado <strong>Pendiente</strong>. El responsable del programa educativo revisará tu información. Recibirás un correo cuando tu cuenta sea autorizada.
             </p>
             <div class="mt-6">
-                <a href="/" class="text-sm font-medium text-[#003366] hover:underline">Volver al inicio</a>
+                <a href="./" class="text-sm font-medium text-[#003366] hover:underline">Volver al inicio</a>
             </div>
         </div>
     </main>
 }
 else
-
 {
     <main class="min-h-[calc(100vh-4rem)] bg-gray-50 flex flex-col justify-center py-10 sm:px-6 lg:px-8">
-
-        
 
         @if (!string.IsNullOrEmpty(mensajeError))
         {
@@ -43,12 +40,13 @@ else
                 </div>
             </div>
         }
+
         <div class="mt-8 sm:mx-auto sm:w-full sm:max-w-xl">
             <div class="bg-white py-8 px-6 shadow-sm rounded-xl border border-gray-200 sm:px-10">
                 <!-- Títulos -->
                 <div class="text-center mb-8">
                     <h2 class="text-2xl font-bold text-gray-900">Registro de Egresado</h2>
-                    <p class="mt-2 text-sm text-gray-600">Ingresa tus datos para solicitar el acceso a la plataforma..</p>
+                    <p class="mt-2 text-sm text-gray-600">Ingresa tus datos para solicitar el acceso a la plataforma.</p>
                 </div>
 
                 <EditForm Model="@modelo" OnValidSubmit="ProcesarRegistro">
@@ -105,8 +103,9 @@ else
                             <div class="sm:col-span-2">
                                 <label class="block text-sm font-medium text-gray-700 mb-1">Programa de egreso</label>
                                 <InputSelect @bind-Value="modelo.IdPrograma"
-                                             class="block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm bg-white focus:outline-none focus:ring-1 focus:ring-[#003366] focus:border-[#003366] text-sm">
-                                    <option value="0">Selecciona tu programa...</option>
+                                             disabled="@cargandoProgramas"
+                                             class="block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm bg-white focus:outline-none focus:ring-1 focus:ring-[#003366] focus:border-[#003366] text-sm disabled:bg-gray-100">
+                                    <option value="0">@(cargandoProgramas ? "Cargando programas..." : "Selecciona tu programa...")</option>
 
                                     @foreach (var programa in programasDisponibles)
                                     {
@@ -142,11 +141,12 @@ else
                             <ValidationMessage For="@(() => modelo.AceptarPrivacidad)" class="text-red-500 text-xs mt-1" />
                         </div>
 
-                        <!-- Botón de Envío  -->
+                        <!-- Botón de Envío -->
                         <div class="pt-4">
                             <button type="submit"
-                                    class="w-full flex justify-center py-2.5 px-4 border border-transparent rounded-md shadow text-sm font-medium text-white bg-[#003366] hover:bg-[#002244] transition-colors duration-150 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[#003366]">
-                                Enviar solicitud de registro
+                                    disabled="@(enviando || cargandoProgramas)"
+                                    class="w-full flex justify-center py-2.5 px-4 border border-transparent rounded-md shadow text-sm font-medium text-white bg-[#003366] hover:bg-[#002244] transition-colors duration-150 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[#003366] disabled:opacity-50 disabled:cursor-not-allowed">
+                                @(enviando ? "Enviando solicitud..." : "Enviar solicitud de registro")
                             </button>
                         </div>
                     </div>
@@ -154,81 +154,70 @@ else
             </div>
         </div>
     </main>
-
 }
-
-
 
 @code {
     private RegistroEgresadoDto modelo = new RegistroEgresadoDto();
     private string? mensajeError;
     private bool registroExitoso = false;
+    private bool cargandoProgramas = true;
+    private bool enviando = false;
 
-    //Guardar los programas de mysql
     private List<Follower.Models.ProgramaEducativo> programasDisponibles = new();
 
     protected override async Task OnInitializedAsync()
     {
-        programasDisponibles = await DbContext.ProgramasEducativos.ToListAsync();
+        var authState = await authStateProvider.GetAuthenticationStateAsync();
+        if (authState.User.Identity is { IsAuthenticated: true })
+        {
+            Navigation.NavigateTo("./", forceLoad: false);
+            return;
+        }
+
+        try
+        {
+            programasDisponibles = await RegistroService.ObtenerProgramasDisponiblesAsync();
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Error al cargar programas educativos: {ex.Message}");
+            mensajeError = "No se pudieron cargar los programas educativos. Intenta recargar la página más tarde.";
+        }
+        finally
+        {
+            cargandoProgramas = false;
+        }
     }
 
     private async Task ProcesarRegistro()
     {
+        if (enviando) return;
+
+        enviando = true;
         mensajeError = null;
+
         try
         {
-            var existeUsuario = DbContext.Usuarios.Any(u => u.Correo == modelo.Correo);
-            if (existeUsuario)
-            {
-                mensajeError = "Este correo electrónico ya se encuentra registrado.";
-                return;
-            }
-            using var transaction = await DbContext.Database.BeginTransactionAsync();
-            try
-            {
-                //2 EGRESADO, 1 RP BCrypt.Net.BCrypt.HashPassword(modelo.Contrasena), 
-                var nuevoUsuario = new Follower.Models.Usuario
-                    {
-                        Correo = modelo.Correo,
-                                    ContrasenaHash = modelo.Contrasena,
-                                    IdRol = 2
-                    };
-                DbContext.Usuarios.Add(nuevoUsuario);
-                await DbContext.SaveChangesAsync();//Guardar IdUsuario
-                var nuevoEgresado = new Follower.Models.Egresado
-                    {
-                        IdUsuario = nuevoUsuario.IdUsuario,
-                        IdPrograma = modelo.IdPrograma,
-                        Nombres = modelo.Nombres,
-                        ApellidoPaterno = modelo.ApellidoPaterno,
-                        ApellidoMaterno = modelo.ApellidoMaterno,
-                        FechaEgreso = modelo.AnoEgreso,
-                        EstadoSolicitud = "Pendiente",
-                        PrivacidadPerfil = "Privado",
-                        FechaSolicitud = DateTime.UtcNow,
-                        FechaAceptacionPrivacidad = DateTime.UtcNow,
-                        FechaUltimaActualizacion = DateTime.UtcNow
-                    };
+            var resultado = await RegistroService.RegistrarEgresadoAsync(modelo);
 
-                DbContext.Egresados.Add(nuevoEgresado);
-                await DbContext.SaveChangesAsync();
-
-                //Confirmar 
-                await transaction.CommitAsync();
+            if (resultado.Exitoso)
+            {
                 registroExitoso = true;
+                Console.WriteLine($"Registro exitoso para: {modelo.Correo}");
             }
-            catch (Exception)
+            else
             {
-                await transaction.RollbackAsync();
-                mensajeError = "Ocurrió un error al procesar tu registro. Intentalo de nuevo.";
+                mensajeError = resultado.MensajeError;
             }
         }
         catch (Exception ex)
         {
-            mensajeError = "Error de conexión con la bd.";
-            Console.WriteLine(ex.Message);
-            
+            Console.WriteLine($"Error inesperado en ProcesarRegistro: {ex.Message}");
+            mensajeError = "Ocurrió un error inesperado al procesar el registro.";
         }
-        Console.WriteLine($"Formulario listo para guardar: {modelo.Correo}");
+        finally
+        {
+            enviando = false;
+        }
     }
 }
