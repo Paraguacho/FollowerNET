@@ -3,8 +3,11 @@
 @using Follower.DTOs
 @using Follower.Services
 @using Microsoft.AspNetCore.Authorization
+@using Microsoft.JSInterop
 @inject IEncuestaService EncuestaService
+@inject IEncuestaPdfService EncuestaPdfService
 @inject NavigationManager NavManager
+@inject IJSRuntime JSRuntime
 
 <div class="min-h-screen bg-gray-50 px-4 py-8 sm:px-6 lg:px-8">
 	<div class="mx-auto max-w-6xl space-y-6">
@@ -20,11 +23,20 @@
 		}
 		else if (resultados is not null)
 		{
-			<header>
-				<p class="text-sm font-semibold uppercase tracking-wider text-[#003366]">Resultados de encuesta</p>
-				<h1 class="mt-1 text-3xl font-bold text-gray-900">@resultados.Titulo</h1>
-				<p class="mt-2 text-sm text-gray-600">Estado: @resultados.Estado · @resultados.TotalRespuestas respuestas recibidas</p>
+			<header class="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+				<div>
+					<p class="text-sm font-semibold uppercase tracking-wider text-[#003366]">Resultados de encuesta</p>
+					<h1 class="mt-1 text-3xl font-bold text-gray-900">@resultados.Titulo</h1>
+					<p class="mt-2 text-sm text-gray-600">Estado: @resultados.Estado · @resultados.TotalRespuestas respuestas recibidas</p>
+				</div>
+				<button type="button" @onclick="GenerarPdfAsync" disabled="@generandoPdf" aria-busy="@generandoPdf" class="rounded-lg bg-[#003366] px-5 py-3 text-sm font-semibold text-white hover:bg-[#002244] disabled:cursor-not-allowed disabled:opacity-60">
+					@(generandoPdf ? "Generando..." : "Generar pdf")
+				</button>
 			</header>
+			@if (!string.IsNullOrWhiteSpace(errorPdf))
+			{
+				<div class="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700" role="alert">@errorPdf</div>
+			}
 
 			@if (resultados.Preguntas.Count == 0)
 			{
@@ -90,7 +102,9 @@
 
 	private EncuestaResultadosDto? resultados;
 	private bool cargando = true;
+	private bool generandoPdf;
 	private string? error;
+	private string? errorPdf;
 
 	protected override async Task OnParametersSetAsync()
 	{
@@ -119,4 +133,47 @@
 	}
 
 	private void Volver() => NavManager.NavigateTo("/responsable/encuestas");
+
+	private async Task GenerarPdfAsync()
+	{
+		if (resultados is null || generandoPdf)
+		{
+			return;
+		}
+
+		try
+		{
+			generandoPdf = true;
+			errorPdf = null;
+			var pdf = EncuestaPdfService.Generar(resultados);
+			await using var stream = new MemoryStream(pdf, writable: false);
+			using var streamReference = new DotNetStreamReference(stream);
+			await JSRuntime.InvokeVoidAsync("downloadFileFromStream", CrearNombreArchivo(resultados), streamReference);
+		}
+		catch
+		{
+			errorPdf = "No se pudo generar el PDF. Intenta de nuevo.";
+		}
+		finally
+		{
+			generandoPdf = false;
+		}
+	}
+
+	private static string CrearNombreArchivo(EncuestaResultadosDto encuesta)
+	{
+		var titulo = string.Concat(encuesta.Titulo.Select(caracter => char.IsLetterOrDigit(caracter) ? char.ToLowerInvariant(caracter) : '-'));
+		while (titulo.Contains("--", StringComparison.Ordinal))
+		{
+			titulo = titulo.Replace("--", "-", StringComparison.Ordinal);
+		}
+
+		titulo = titulo.Trim('-');
+		if (string.IsNullOrWhiteSpace(titulo))
+		{
+			titulo = "encuesta";
+		}
+
+		return $"resultados-{titulo}-{encuesta.IdEncuesta}.pdf";
+	}
 }

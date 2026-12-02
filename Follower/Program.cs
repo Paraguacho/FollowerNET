@@ -34,6 +34,7 @@ namespace Follower
             builder.Services.AddScoped<IEgresadosBusquedaService, EgresadosBusquedaService>();
             builder.Services.AddScoped<IEncuestaRepository, EncuestaRepository>();
             builder.Services.AddScoped<IEncuestaService, EncuestaService>();
+            builder.Services.AddScoped<IEncuestaPdfService, EncuestaPdfService>();
             builder.Services.AddScoped<PdfEvidenceStorage>();
 
             var app = builder.Build();

@@ -6,6 +6,8 @@ window.downloadFileFromStream = async (fileName, contentStreamReference) => {
 
     link.href = url;
     link.download = fileName;
+    link.style.display = "none";
+    document.body.appendChild(link);
     link.click();
     link.remove();
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
