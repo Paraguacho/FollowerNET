@@ -1,98 +1,63 @@
-﻿using Follower.Data;
 using Follower.DTOs;
 using Follower.Models;
-using Microsoft.EntityFrameworkCore;
+using Follower.Repositories;
 
 namespace Follower.Services
 {
-    public class RegistroEgresadoService : IRegistroEgresadoService
+    public sealed class RegistroEgresadoService : IRegistroEgresadoService
     {
-        private readonly IDbContextFactory<ApplicationDbContext> _contextFactory;
+        private readonly IRegistroEgresadoRepository _repository;
 
-        public RegistroEgresadoService(IDbContextFactory<ApplicationDbContext> contextFactory)
+        // Función: prepara el servicio de registro.
+        // Flujo: recibe por inyección el repositorio que consulta y persiste las cuentas nuevas.
+        public RegistroEgresadoService(IRegistroEgresadoRepository repository)
         {
-            _contextFactory = contextFactory;
+            _repository = repository;
         }
 
-        public async Task<List<ProgramaEducativo>> ObtenerProgramasDisponiblesAsync()
+        // Función: obtiene los programas disponibles para el formulario.
+        // Flujo: delega la consulta de programas al repositorio.
+        public Task<List<ProgramaEducativo>> ObtenerProgramasDisponiblesAsync()
         {
-            await using var context = await _contextFactory.CreateDbContextAsync();
-            return await context.ProgramasEducativos.AsNoTracking().ToListAsync();
+            return _repository.ObtenerProgramasDisponiblesAsync();
         }
 
+        // Función: registra la cuenta y el perfil inicial de un egresado.
+        // Flujo: detecta correos duplicados, crea las entidades con estado inicial y solicita su persistencia transaccional.
         public async Task<RegistroResultadoDto> RegistrarEgresadoAsync(RegistroEgresadoDto modelo)
         {
-            var resultado = new RegistroResultadoDto { Exito = false };
-
-            try
+            if (await _repository.ExisteCorreoAsync(modelo.Correo))
             {
-                await using var context = await _contextFactory.CreateDbContextAsync();
-
-                var existeUsuario = await context.Usuarios
-                    .AsNoTracking()
-                    .AnyAsync(u => u.Correo == modelo.Correo);
-
-                if (existeUsuario)
+                return new RegistroResultadoDto
                 {
-                    resultado.MensajeError = "Este correo electrónico ya se encuentra registrado.";
-                    return resultado;
-                }
-
-                var strategy = context.Database.CreateExecutionStrategy();
-
-                await strategy.ExecuteAsync(async () =>
-                {
-                    await using var transaction = await context.Database.BeginTransactionAsync();
-                    try
-                    {
-                        // BCrypt.Net.BCrypt.HashPassword(modelo.Contrasena)
-                        var nuevoUsuario = new Usuario
-                        {
-                            Correo = modelo.Correo,
-                            ContrasenaHash = modelo.Contrasena,
-                            IdRol = 2 // Rol Egresado
-                        };
-
-                        context.Usuarios.Add(nuevoUsuario);
-                        await context.SaveChangesAsync();
-
-                        var nuevoEgresado = new Egresado
-                        {
-                            IdUsuario = nuevoUsuario.IdUsuario,
-                            IdPrograma = modelo.IdPrograma,
-                            Nombres = modelo.Nombres,
-                            ApellidoPaterno = modelo.ApellidoPaterno,
-                            ApellidoMaterno = modelo.ApellidoMaterno,
-                            FechaEgreso = modelo.AnoEgreso,
-                            EstadoSolicitud = "Pendiente",
-                            PrivacidadPerfil = "Privado",
-                            FechaSolicitud = DateTime.UtcNow,
-                            FechaAceptacionPrivacidad = DateTime.UtcNow,
-                            FechaUltimaActualizacion = DateTime.UtcNow
-                        };
-
-                        context.Egresados.Add(nuevoEgresado);
-                        await context.SaveChangesAsync();
-
-                        await transaction.CommitAsync();
-                    }
-                    catch
-                    {
-                        await transaction.RollbackAsync();
-                        context.ChangeTracker.Clear();
-                        throw;
-                    }
-                });
-
-                resultado.Exito = true;
-                return resultado;
+                    CorreoRegistrado = true,
+                    MensajeError = "Este correo electrónico ya se encuentra registrado."
+                };
             }
-            catch (Exception ex)
+
+            var ahora = DateTime.UtcNow;
+            var usuario = new Usuario
             {
-                Console.WriteLine($"Error en RegistroEgresadoService: {ex.Message}");
-                resultado.MensajeError = "Ocurrió un error al procesar tu registro. Verifica tu conexión e inténtalo de nuevo.";
-                return resultado;
-            }
+                Correo = modelo.Correo,
+                ContrasenaHash = modelo.Contrasena,
+                IdRol = 2
+            };
+            var egresado = new Egresado
+            {
+                IdPrograma = modelo.IdPrograma,
+                Nombres = modelo.Nombres,
+                ApellidoPaterno = modelo.ApellidoPaterno,
+                ApellidoMaterno = modelo.ApellidoMaterno,
+                FechaEgreso = modelo.AnoEgreso,
+                EstadoSolicitud = "Pendiente",
+                PrivacidadPerfil = "Privado",
+                FechaSolicitud = ahora,
+                FechaAceptacionPrivacidad = ahora,
+                FechaUltimaActualizacion = ahora
+            };
+
+            await _repository.RegistrarAsync(usuario, egresado);
+            return new RegistroResultadoDto { Exitoso = true };
         }
     }
 }

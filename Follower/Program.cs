@@ -2,9 +2,8 @@ using Follower.Data;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Components.Authorization;
 using Follower.Auth;
-using Microsoft.AspNetCore.Identity;
 using Follower.Services;
-using Follower.Pages.Responsable;
+using Follower.Repositories;
 
 namespace Follower
 {
@@ -19,22 +18,27 @@ namespace Follower
             builder.Services.AddDbContextFactory<ApplicationDbContext>(options =>
                 options.UseMySql(connectionString, ServerVersion.AutoDetect(connectionString)));
 
-       
-
             // Add services to the container.
             builder.Services.AddControllersWithViews();
             builder.Services.AddServerSideBlazor();
             builder.Services.AddAuthorizationCore();
             builder.Services.AddScoped<AuthenticationStateProvider, CustomAuthStateProvider>();
+            builder.Services.AddScoped<IAutenticacionRepository, AutenticacionRepository>();
+            builder.Services.AddScoped<IRegistroEgresadoRepository, RegistroEgresadoRepository>();
+            builder.Services.AddScoped<ISolicitudesIngresoRepository, SolicitudesIngresoRepository>();
             builder.Services.AddScoped<IAutenticacionService, AutenticacionService>();
-            builder.Services.AddScoped<IEgresadoService, EgresadoService>();
             builder.Services.AddScoped<IRegistroEgresadoService, RegistroEgresadoService>();
             builder.Services.AddScoped<ISolicitudesIngresoService, SolicitudesIngresoService>();
+            builder.Services.AddScoped<IEgresadoService, EgresadoService>();
+            builder.Services.AddScoped<IEgresadosBusquedaRepository, EgresadosBusquedaRepository>();
             builder.Services.AddScoped<IEgresadosBusquedaService, EgresadosBusquedaService>();
+            builder.Services.AddScoped<IEncuestaRepository, EncuestaRepository>();
+            builder.Services.AddScoped<IEncuestaService, EncuestaService>();
+            builder.Services.AddScoped<IEncuestaPdfService, EncuestaPdfService>();
+            builder.Services.AddScoped<PdfEvidenceStorage>();
 
             var app = builder.Build();
 
-            // 
             var pathBase = builder.Configuration["PathBase"];
             if (!string.IsNullOrWhiteSpace(pathBase))
             {

@@ -1,79 +1,60 @@
-﻿using Follower.Data;
 using Follower.DTOs;
-using Microsoft.EntityFrameworkCore;
+using Follower.Repositories;
 
 namespace Follower.Services
 {
-    public class AutenticacionService : IAutenticacionService
+    public sealed class AutenticacionService : IAutenticacionService
     {
-        private readonly IDbContextFactory<ApplicationDbContext> _contextFactory;
+        private readonly IAutenticacionRepository _repository;
 
-        public AutenticacionService(IDbContextFactory<ApplicationDbContext> contextFactory)
+        // Función: prepara el servicio de autenticación.
+        // Flujo: recibe por inyección el repositorio que consulta cuentas.
+        public AutenticacionService(IAutenticacionRepository repository)
         {
-            _contextFactory = contextFactory;
+            _repository = repository;
         }
 
-        public async Task<AutenticacionResultadoDto> ValidarLoginAsync(LoginDto modelo)
+        // Función: valida las credenciales y determina el acceso y los datos de sesión.
+        // Flujo: busca la cuenta, comprueba la contraseña y el estado de la solicitud, y arma el resultado de autenticación.
+        public async Task<AutenticacionResultadoDto> IniciarSesionAsync(LoginDto modelo)
         {
-            var resultado = new AutenticacionResultadoDto { Exito = false };
-
-            try
+            var usuario = await _repository.ObtenerUsuarioPorCorreoAsync(modelo.Correo);
+            if (usuario == null || usuario.ContrasenaHash != modelo.Contrasena)
             {
-                await using var context = await _contextFactory.CreateDbContextAsync();
-
-                var usuario = await context.Usuarios
-                    .Include(u => u.Rol)
-                    .Include(u => u.Egresado)
-                    .AsNoTracking()
-                    .FirstOrDefaultAsync(u => u.Correo == modelo.Correo);
-
-                // Validación
-                // !BCrypt.Net.BCrypt.Verify(modelo.Contrasena, usuario.ContrasenaHash)
-                if (usuario == null || usuario.ContrasenaHash != modelo.Contrasena)
+                return new AutenticacionResultadoDto
                 {
-                    resultado.MensajeError = "El correo electrónico o la contraseña son incorrectos. Verifica tus datos e inténtalo de nuevo.";
-                    return resultado;
-                }
-
-                // Reglas de negocio para Egresados
-                if (usuario.Egresado != null)
-                {
-                    if (usuario.Egresado.EstadoSolicitud == "Pendiente")
-                    {
-                        resultado.MensajeError = "Tu cuenta de egresado aún está en proceso de revisión. Te notificaremos por correo cuando sea aprobada.";
-                        return resultado;
-                    }
-
-                    if (usuario.Egresado.EstadoSolicitud == "Rechazado")
-                    {
-                        resultado.MensajeError = $"Tu intento de registro fue rechazado por el motivo siguiente: {usuario.Egresado.MotivoRechazo}. Por favor comunícate con tu responsable para más información.";
-                        return resultado;
-                    }
-                }
-
-                string nombreCompleto = "Usuario";
-                if (usuario.Egresado != null)
-                {
-                    nombreCompleto = $"{usuario.Egresado.Nombres} {usuario.Egresado.ApellidoPaterno} {usuario.Egresado.ApellidoMaterno}".ToUpper().Trim();
-                }
-                else if (usuario.Rol?.NombreRol == "ResponsablePrograma")
-                {
-                    nombreCompleto = "Responsable";
-                }
-
-                resultado.Exito = true;
-                resultado.IdUsuario = usuario.IdUsuario;
-                resultado.Rol = usuario.Rol?.NombreRol ?? "SinRol";
-                resultado.NombreCompleto = nombreCompleto;
-
-                return resultado;
+                    MensajeError = "El correo electrónico o la contraseña son incorrectos. Verifica tus datos e inténtalo de nuevo."
+                };
             }
-            catch (Exception ex)
+
+            if (usuario.Egresado?.EstadoSolicitud == "Pendiente")
             {
-                Console.WriteLine($"Error en AutenticacionService: {ex.Message}");
-                resultado.MensajeError = "Error al intentar iniciar sesión. Inténtalo más tarde.";
-                return resultado;
+                return new AutenticacionResultadoDto
+                {
+                    MensajeError = "Tu cuenta de egresado aún está en proceso de revisión. Te notificaremos por correo cuando sea aprobada."
+                };
             }
+
+            if (usuario.Egresado?.EstadoSolicitud == "Rechazado")
+            {
+                return new AutenticacionResultadoDto
+                {
+                    MensajeError = $"Tu intento de registro fue rechado por el motivo siguiente: {usuario.Egresado.MotivoRechazo} porfavor comunicate con tu responsable para mas información."
+                };
+            }
+
+            var rol = usuario.Rol.NombreRol;
+            var nombreCompleto = usuario.Egresado != null
+                ? $"{usuario.Egresado.Nombres} {usuario.Egresado.ApellidoPaterno} {usuario.Egresado.ApellidoMaterno}".ToUpper().Trim()
+                : rol == "ResponsablePrograma" ? "Responsable" : "Usuario";
+
+            return new AutenticacionResultadoDto
+            {
+                Exitoso = true,
+                IdUsuario = usuario.IdUsuario,
+                Rol = rol,
+                NombreCompleto = nombreCompleto
+            };
         }
     }
 }

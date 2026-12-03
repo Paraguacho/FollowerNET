@@ -200,7 +200,7 @@ else
         {
             var resultado = await RegistroService.RegistrarEgresadoAsync(modelo);
 
-            if (resultado.Exito)
+            if (resultado.Exitoso)
             {
                 registroExitoso = true;
                 Console.WriteLine($"Registro exitoso para: {modelo.Correo}");

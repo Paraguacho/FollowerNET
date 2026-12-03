@@ -86,9 +86,9 @@
     protected override async Task OnInitializedAsync()
     {
         var authState = await authStateProvider.GetAuthenticationStateAsync();
-        if (authState.User.Identity is { IsAuthenticated: true })
+        if (authState.User.Identity?.IsAuthenticated == true)
         {
-            NavManager.NavigateTo("./", forceLoad: false);
+            NavManager.NavigateTo(authState.User.IsInRole("ResponsablePrograma") ? "responsable" : "./");
             return;
         }
     }
@@ -102,9 +102,9 @@
 
         try
         {
-            var resultado = await AutenticacionService.ValidarLoginAsync(modelo);
+            var resultado = await AutenticacionService.IniciarSesionAsync(modelo);
 
-            if (!resultado.Exito)
+            if (!resultado.Exitoso)
             {
                 mensajeError = resultado.MensajeError;
                 return;
@@ -115,14 +115,14 @@
             await customAuthStateProvider.IniciarSesion(
                 resultado.IdUsuario.ToString(),
                 resultado.Rol,
-                resultado.NombreCompleto!
+                resultado.NombreCompleto
             );
 
             Console.WriteLine($"Usuario logueado: ID {resultado.IdUsuario} con rol: {resultado.Rol}");
 
             if (resultado.Rol == "ResponsablePrograma")
             {
-                NavManager.NavigateTo("responsable/solicitudes");
+                NavManager.NavigateTo("responsable");
             }
             else
             {

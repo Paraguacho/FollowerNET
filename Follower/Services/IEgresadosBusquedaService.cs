@@ -1,4 +1,4 @@
-﻿using Follower.DTOs;
+using Follower.DTOs;
 using Follower.Models;
 
 namespace Follower.Services
@@ -17,6 +17,14 @@ namespace Follower.Services
             EgresadosBusquedaFiltrosDto filtros,
             CancellationToken cancellationToken = default);
 
+        Task<IReadOnlyList<int>> ObtenerIdsCoincidentesAsync(
+            EgresadosBusquedaFiltrosDto filtros,
+            CancellationToken cancellationToken = default);
+
+        Task<bool> CumpleFiltrosEgresadoAsync(
+            int idEgresado,
+            EgresadosBusquedaFiltrosDto filtros,
+            CancellationToken cancellationToken = default);
         Task<ProgramaAutorizadoDto?> ObtenerProgramaAsignadoAsync(CancellationToken cancellationToken = default);
 
         // HU3.3

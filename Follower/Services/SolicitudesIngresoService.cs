@@ -1,72 +1,44 @@
-﻿using Follower.Data;
-using Follower.Models;
-using Microsoft.EntityFrameworkCore;
+using Follower.DTOs;
+using Follower.Repositories;
 
 namespace Follower.Services
 {
-    public class SolicitudesIngresoService : ISolicitudesIngresoService
+    public sealed class SolicitudesIngresoService : ISolicitudesIngresoService
     {
-        private readonly IDbContextFactory<ApplicationDbContext> _contextFactory;
+        private readonly ISolicitudesIngresoRepository _repository;
 
-        public SolicitudesIngresoService(IDbContextFactory<ApplicationDbContext> contextFactory)
+        // Función: prepara el servicio de solicitudes de ingreso.
+        // Flujo: recibe por inyección el repositorio que consulta y resuelve solicitudes.
+        public SolicitudesIngresoService(ISolicitudesIngresoRepository repository)
         {
-            _contextFactory = contextFactory;
+            _repository = repository;
         }
 
-        public async Task<ProgramaEducativo?> ObtenerProgramaAsignadoAsync(int idResponsable)
+        // Función: obtiene el programa asignado al responsable y sus solicitudes pendientes.
+        // Flujo: valida el identificador de usuario y delega la carga al repositorio.
+        public Task<SolicitudesIngresoDto?> ObtenerSolicitudesAsync(int idResponsable)
         {
-            await using var context = await _contextFactory.CreateDbContextAsync();
-
-            var asignacion = await context.ProgramasResponsables
-                .Include(pr => pr.ProgramaEducativo)
-                .AsNoTracking()
-                .FirstOrDefaultAsync(pr => pr.IdUsuario == idResponsable);
-
-            return asignacion?.ProgramaEducativo;
+            return idResponsable > 0
+                ? _repository.ObtenerSolicitudesAsync(idResponsable)
+                : Task.FromResult<SolicitudesIngresoDto?>(null);
         }
 
-        public async Task<List<Egresado>> ObtenerSolicitudesPendientesAsync(int idPrograma)
+        // Función: autoriza una solicitud pendiente.
+        // Flujo: valida los identificadores y delega al repositorio la verificación de alcance y persistencia.
+        public Task<bool> AutorizarAsync(int idEgresado, int idResponsable)
         {
-            await using var context = await _contextFactory.CreateDbContextAsync();
-
-            return await context.Egresados
-                .Include(e => e.Usuario)
-                .Include(e => e.ProgramaEducativo)
-                .Where(e => e.EstadoSolicitud == "Pendiente" && e.IdPrograma == idPrograma)
-                .OrderBy(e => e.FechaSolicitud)
-                .AsNoTracking()
-                .ToListAsync();
+            return idEgresado > 0 && idResponsable > 0
+                ? _repository.AutorizarAsync(idEgresado, idResponsable)
+                : Task.FromResult(false);
         }
 
-        public async Task<bool> AprobarSolicitudAsync(int idEgresado, int idResponsable)
+        // Función: rechaza una solicitud pendiente.
+        // Flujo: valida los identificadores, convierte un motivo vacío en null y delega al repositorio.
+        public Task<bool> RechazarAsync(int idEgresado, int idResponsable, string? motivo)
         {
-            await using var context = await _contextFactory.CreateDbContextAsync();
-
-            var egresado = await context.Egresados.FindAsync(idEgresado);
-            if (egresado == null) return false;
-
-            egresado.EstadoSolicitud = "Aprobado";
-            egresado.IdUsuarioResolvio = idResponsable;
-            egresado.FechaResolucion = DateTime.Now;
-
-            await context.SaveChangesAsync();
-            return true;
-        }
-
-        public async Task<bool> RechazarSolicitudAsync(int idEgresado, int idResponsable, string? motivoRechazo)
-        {
-            await using var context = await _contextFactory.CreateDbContextAsync();
-
-            var egresado = await context.Egresados.FindAsync(idEgresado);
-            if (egresado == null) return false;
-
-            egresado.EstadoSolicitud = "Rechazado";
-            egresado.IdUsuarioResolvio = idResponsable;
-            egresado.FechaResolucion = DateTime.Now;
-            egresado.MotivoRechazo = string.IsNullOrEmpty(motivoRechazo) ? null : motivoRechazo;
-
-            await context.SaveChangesAsync();
-            return true;
+            return idEgresado > 0 && idResponsable > 0
+                ? _repository.RechazarAsync(idEgresado, idResponsable, string.IsNullOrEmpty(motivo) ? null : motivo)
+                : Task.FromResult(false);
         }
     }
 }

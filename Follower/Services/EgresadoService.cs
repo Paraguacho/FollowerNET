@@ -148,7 +148,6 @@ namespace Follower.Services
                 {
                     egresado.ResumenProductividad.EgresadoId = egresado.IdEgresado;
                 }
-
                 egresado.FechaUltimaActualizacion = DateTime.UtcNow;
                 context.Egresados.Update(egresado);
 

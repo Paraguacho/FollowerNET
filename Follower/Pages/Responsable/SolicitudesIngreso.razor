@@ -2,7 +2,7 @@
 @attribute [Authorize(Roles= "ResponsablePrograma")]
 @using Microsoft.EntityFrameworkCore
 @using Follower.Models
-@inject Follower.Services.ISolicitudesIngresoService SolicitudesService;
+@inject Follower.Services.ISolicitudesIngresoService SolicitudesService
 @using Microsoft.AspNetCore.Components.Authorization
 @using Microsoft.AspNetCore.Authorization
 
@@ -17,7 +17,7 @@
                 @if (programaActual != null)
                 {
                     <h2 class="text-lg font-bold text-gray-900">@programaActual.Siglas</h2>
-                    <h2 p class="text-xs text-gray-500 mt-1">@programaActual.NombrePrograma</h2>
+                    <p class="text-xs text-gray-500 mt-1">@programaActual.NombrePrograma</p>
                 }
                 else
                 {
@@ -67,7 +67,7 @@
                         @foreach (var egresado in pendientes)
                         {
                             var isSelected = egresadoSeleccionado?.IdEgresado == egresado.IdEgresado;
-                            <div @key egresado.IdEgresado"
+                            <div @key="egresado.IdEgresado"
                                 @onclick="() => SeleccionarEgresado(egresado)"
                                     class="p-4 border-b border-gray-100 cursor-pointer transition-colors @(isSelected ? "bg-blue-50/50 border-l-4 border-l-[#003366]" : "hover:bg-gray-50 border-l-4 border-l-transparent")">
                                 <div class="flex justify-between items-start">
@@ -251,23 +251,20 @@
 
     protected override async Task OnInitializedAsync()
     {
-        int idResponsable = await ObtenerIdResponsableActual();
-        if (idResponsable >0 )
+        idResponsableLogueado = await ObtenerIdResponsableActual();
+        if (idResponsableLogueado > 0)
         {
-            programaActual = await SolicitudesService.ObtenerProgramaAsignadoAsync(idResponsable);
-
-            if (programaActual != null)
-            {
-                await CargarSolicitudes();
-            }
+            await CargarSolicitudes();
         }
     }
 
     private async Task CargarSolicitudes()
     {
-        if (programaActual == null) return;
+        if (idResponsableLogueado <= 0) return;
 
-        pendientes = await SolicitudesService.ObtenerSolicitudesPendientesAsync(programaActual.IdPrograma);
+        var solicitudes = await SolicitudesService.ObtenerSolicitudesAsync(idResponsableLogueado);
+        programaActual = solicitudes?.ProgramaActual;
+        pendientes = solicitudes?.Pendientes ?? new List<Egresado>();
 
         if (pendientes.Any() && egresadoSeleccionado == null)
         {
@@ -289,7 +286,7 @@
 
         if (egresadoSeleccionado != null && idResponsable > 0)
         {
-            var exito = await SolicitudesService.AprobarSolicitudAsync(egresadoSeleccionado.IdEgresado, idResponsable);
+            var exito = await SolicitudesService.AutorizarAsync(egresadoSeleccionado.IdEgresado, idResponsable);
             if (exito)
             {
                 egresadoSeleccionado = null;
@@ -327,7 +324,7 @@
             Console.WriteLine("Sesion expiro o el localstorage fallo");
             return;
         }
-        var exito = await SolicitudesService.RechazarSolicitudAsync(egresadoSeleccionado.IdEgresado, idResponsable, motivoRechazoSeleccionado);
+        var exito = await SolicitudesService.RechazarAsync(egresadoSeleccionado.IdEgresado, idResponsable, motivoRechazoSeleccionado);
         if (exito)
         {
             egresadoSeleccionado = null;

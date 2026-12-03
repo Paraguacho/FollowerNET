@@ -1,0 +1,248 @@
+@page "/encuestas"
+@attribute [Authorize(Roles = "Egresado")]
+@using Follower.DTOs
+@using Follower.Services
+@using Microsoft.AspNetCore.Authorization
+@inject IEncuestaService EncuestaService
+
+<div class="min-h-screen bg-gray-50 px-4 py-8 sm:px-6 lg:px-8">
+	<div class="mx-auto max-w-4xl space-y-6">
+		<header>
+			<p class="text-sm font-semibold uppercase tracking-wider text-[#003366]">Tu espacio</p>
+			<h1 class="mt-1 text-3xl font-bold text-gray-900">Encuestas</h1>
+			<p class="mt-2 text-sm text-gray-600">Responde las encuestas pendientes que corresponden a tu perfil.</p>
+		</header>
+
+		@if (!string.IsNullOrWhiteSpace(error))
+		{
+			<div class="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700" role="alert">@error</div>
+		}
+		@if (!string.IsNullOrWhiteSpace(mensaje))
+		{
+			<div class="rounded-lg border border-green-200 bg-green-50 p-4 text-sm text-green-700" role="status">@mensaje</div>
+		}
+
+		@if (cargando)
+		{
+			<div class="rounded-xl border border-gray-200 bg-white p-12 text-center text-gray-500">Cargando encuestas...</div>
+		}
+		else if (encuestaActual is not null)
+		{
+			<section class="space-y-5">
+				<div class="rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
+					<button type="button" @onclick="VolverALista" class="mb-4 text-sm font-semibold text-[#003366] hover:underline">← Encuestas pendientes</button>
+					<h2 class="text-2xl font-bold text-gray-900">@encuestaActual.Titulo</h2>
+					@if (!string.IsNullOrWhiteSpace(encuestaActual.Descripcion))
+					{
+						<p class="mt-2 text-sm text-gray-600">@encuestaActual.Descripcion</p>
+					}
+				</div>
+
+				@foreach (var pregunta in encuestaActual.Preguntas)
+				{
+					var respuesta = respuestas[pregunta.IdPregunta];
+					<article @key="pregunta.IdPregunta" class="rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
+						<label class="mb-3 block text-base font-semibold text-gray-900">
+							@pregunta.Texto
+							@if (pregunta.EsObligatoria)
+							{
+								<span class="text-red-600" aria-label="obligatoria">*</span>
+							}
+						</label>
+
+						@if (pregunta.Tipo == "Texto")
+						{
+							<textarea @bind="respuesta.Valor" maxlength="4000" rows="4" class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm" aria-label="Respuesta"></textarea>
+						}
+						else if (pregunta.Tipo == "Numero")
+						{
+							<input type="number" step="any" @bind="respuesta.Valor" class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm" aria-label="Respuesta numérica" />
+						}
+						else if (pregunta.Tipo == "Fecha")
+						{
+							<InputText type="date" @bind-Value="respuesta.Valor" class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm" aria-label="Fecha de respuesta" />
+						}
+						else if (pregunta.Tipo == "OpcionUnica" || pregunta.Tipo == "Escala" || pregunta.Tipo == "SiNo")
+						{
+							<div class="space-y-2">
+								@foreach (var opcion in pregunta.Opciones)
+								{
+									<label class="flex items-center gap-3 text-sm text-gray-700">
+										<input type="radio" name="pregunta-@pregunta.IdPregunta" checked="@respuesta.IdsOpciones.Contains(opcion.IdOpcion)" @onchange="() => SeleccionarOpcion(respuesta, opcion.IdOpcion)" class="h-4 w-4 accent-[#003366]" />
+										@opcion.Texto
+									</label>
+								}
+							</div>
+						}
+						else if (pregunta.Tipo == "OpcionMultiple")
+						{
+							<div class="space-y-2">
+								@foreach (var opcion in pregunta.Opciones)
+								{
+									<label class="flex items-center gap-3 text-sm text-gray-700">
+										<input type="checkbox" checked="@respuesta.IdsOpciones.Contains(opcion.IdOpcion)" @onchange="e => AlternarOpcion(respuesta, opcion.IdOpcion, e.Value is true)" class="h-4 w-4 accent-[#003366]" />
+										@opcion.Texto
+									</label>
+								}
+							</div>
+						}
+					</article>
+				}
+
+				<button type="button" @onclick="EnviarAsync" disabled="@enviando" class="rounded-lg bg-[#003366] px-6 py-3 text-sm font-semibold text-white hover:bg-[#002244] disabled:opacity-50">
+					@(enviando ? "Enviando..." : "Enviar respuestas")
+				</button>
+			</section>
+		}
+		else if (encuestas.Count == 0)
+		{
+			<section class="rounded-xl border border-gray-200 bg-white p-12 text-center shadow-sm">
+				<h2 class="text-lg font-semibold text-gray-900">No tienes encuestas pendientes</h2>
+				<p class="mt-2 text-sm text-gray-500">Cuando haya una encuesta disponible para tu perfil, aparecerá aquí.</p>
+			</section>
+		}
+		else
+		{
+			<section class="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
+				<div class="divide-y divide-gray-200">
+					@foreach (var encuesta in encuestas)
+					{
+						<article @key="encuesta.IdEncuesta" class="flex flex-col justify-between gap-4 p-5 sm:flex-row sm:items-center">
+							<div>
+								<h2 class="font-semibold text-gray-900">@encuesta.Titulo</h2>
+								@if (!string.IsNullOrWhiteSpace(encuesta.Descripcion))
+								{
+									<p class="mt-1 text-sm text-gray-600">@encuesta.Descripcion</p>
+								}
+								<p class="mt-2 text-xs text-gray-500">@encuesta.PreguntasAplicables preguntas para tu perfil</p>
+							</div>
+							<button type="button" @onclick="() => AbrirEncuestaAsync(encuesta.IdEncuesta)" class="shrink-0 rounded-lg bg-[#003366] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#002244]">Responder</button>
+						</article>
+					}
+				</div>
+			</section>
+		}
+	</div>
+</div>
+
+@code {
+	private IReadOnlyList<EncuestaPendienteDto> encuestas = Array.Empty<EncuestaPendienteDto>();
+	private EncuestaParaResponderDto? encuestaActual;
+	private readonly Dictionary<int, RespuestaPreguntaCapturadaDto> respuestas = new();
+	private bool cargando = true;
+	private bool enviando;
+	private string? error;
+	private string? mensaje;
+
+	protected override async Task OnInitializedAsync()
+	{
+		await CargarEncuestasAsync();
+	}
+
+	private async Task CargarEncuestasAsync()
+	{
+		try
+		{
+			cargando = true;
+			error = null;
+			encuestas = await EncuestaService.ObtenerEncuestasEgresadoAsync();
+		}
+		catch (Exception ex)
+		{
+			error = MensajeSeguro(ex);
+		}
+		finally
+		{
+			cargando = false;
+		}
+	}
+
+	private async Task AbrirEncuestaAsync(int idEncuesta)
+	{
+		try
+		{
+			error = null;
+			mensaje = null;
+			var encuesta = await EncuestaService.ObtenerEncuestaEgresadoAsync(idEncuesta);
+			if (encuesta is null)
+			{
+				error = "La encuesta ya no está disponible para tu perfil.";
+				await CargarEncuestasAsync();
+				return;
+			}
+
+			encuestaActual = encuesta;
+			respuestas.Clear();
+			foreach (var pregunta in encuesta.Preguntas)
+			{
+				respuestas[pregunta.IdPregunta] = new RespuestaPreguntaCapturadaDto { IdPregunta = pregunta.IdPregunta };
+			}
+		}
+		catch (Exception ex)
+		{
+			error = MensajeSeguro(ex);
+		}
+	}
+
+	private async Task EnviarAsync()
+	{
+		if (encuestaActual is null)
+		{
+			return;
+		}
+
+		try
+		{
+			enviando = true;
+			error = null;
+			mensaje = null;
+			await EncuestaService.EnviarRespuestaEgresadoAsync(new EnviarRespuestaEncuestaDto
+			{
+				IdEncuesta = encuestaActual.IdEncuesta,
+				Respuestas = respuestas.Values.ToList()
+			});
+			encuestaActual = null;
+			respuestas.Clear();
+			mensaje = "Tus respuestas se guardaron correctamente.";
+			await CargarEncuestasAsync();
+		}
+		catch (Exception ex)
+		{
+			error = MensajeSeguro(ex);
+		}
+		finally
+		{
+			enviando = false;
+		}
+	}
+
+	private void SeleccionarOpcion(RespuestaPreguntaCapturadaDto respuesta, int idOpcion)
+	{
+		respuesta.IdsOpciones = new List<int> { idOpcion };
+	}
+
+	private static void AlternarOpcion(RespuestaPreguntaCapturadaDto respuesta, int idOpcion, bool seleccionada)
+	{
+		if (seleccionada && !respuesta.IdsOpciones.Contains(idOpcion))
+		{
+			respuesta.IdsOpciones.Add(idOpcion);
+		}
+		else if (!seleccionada)
+		{
+			respuesta.IdsOpciones.Remove(idOpcion);
+		}
+	}
+
+	private void VolverALista()
+	{
+		encuestaActual = null;
+		respuestas.Clear();
+		error = null;
+	}
+
+	private static string MensajeSeguro(Exception exception) => exception switch
+	{
+		UnauthorizedAccessException or ArgumentException or InvalidOperationException or KeyNotFoundException => exception.Message,
+		_ => "Ocurrió un error al procesar la encuesta. Intenta de nuevo."
+	};
+}

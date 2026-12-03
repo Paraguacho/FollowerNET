@@ -1,8 +1,9 @@
-﻿namespace Follower.DTOs
+namespace Follower.DTOs
 {
     public class RegistroResultadoDto
     {
-        public bool Exito { get; set; }
+        public bool Exitoso { get; set; }
+        public bool CorreoRegistrado { get; set; }
         public string? MensajeError { get; set; }
     }
 }

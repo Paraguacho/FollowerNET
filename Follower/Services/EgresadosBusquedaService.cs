@@ -1,14 +1,21 @@
-﻿using Follower.Data;
 using Follower.DTOs;
 using Follower.Models;
+using Follower.Repositories;
 using Microsoft.AspNetCore.Components.Authorization;
-using Microsoft.EntityFrameworkCore;
+using System.Data.Common;
 using System.Security.Claims;
+using System.Text;
+
 
 namespace Follower.Services
 {
     public sealed class EgresadosBusquedaService : IEgresadosBusquedaService
     {
+        private const string BaseFrom = """
+            FROM `egresados` e
+            LEFT JOIN `situaciones_laborales` sl ON sl.`EgresadoId` = e.`IdEgresado`
+            """;
+
         private static readonly string[] SectoresDisponibles = { "Público", "Privado", "Educativo" };
         private static readonly string[] NivelesDisponibles = { "Maestría", "Doctorado", "Diplomado", "Especialidad" };
         private static readonly string[] SituacionesLaboralesDisponibles =
@@ -21,68 +28,36 @@ namespace Follower.Services
         };
 
         private readonly AuthenticationStateProvider _authStateProvider;
-        private readonly IDbContextFactory<ApplicationDbContext> _contextFactory;
+        private readonly IEgresadosBusquedaRepository _repository;
 
         public EgresadosBusquedaService(
             AuthenticationStateProvider authStateProvider,
-            IDbContextFactory<ApplicationDbContext> contextFactory)
+            IEgresadosBusquedaRepository repository)
         {
             _authStateProvider = authStateProvider;
-            _contextFactory = contextFactory;
-        }
-
-        public async Task<ProgramaAutorizadoDto?> ObtenerProgramaAsignadoAsync(CancellationToken cancellationToken = default)
-        {
-            try
-            {
-                var authState = await _authStateProvider.GetAuthenticationStateAsync();
-                var usuario = authState.User;
-
-                if (usuario.Identity?.IsAuthenticated != true || !usuario.IsInRole("ResponsablePrograma"))
-                    return null;
-
-                var claimUsuarioId = usuario.FindFirst(ClaimTypes.NameIdentifier)?.Value;
-                if (!int.TryParse(claimUsuarioId, out var usuarioId))
-                    return null;
-
-                await using var context = await _contextFactory.CreateDbContextAsync(cancellationToken);
-
-                return await context.ProgramasResponsables
-                    .Include(pr => pr.ProgramaEducativo)
-                    .Where(pr => pr.IdUsuario == usuarioId)
-                    .Select(pr => new ProgramaAutorizadoDto
-                    {
-                        IdPrograma = pr.IdPrograma,
-                        Siglas = pr.ProgramaEducativo.Siglas,
-                        NombrePrograma = pr.ProgramaEducativo.NombrePrograma
-                    })
-                    .AsNoTracking()
-                    .FirstOrDefaultAsync(cancellationToken);
-            }
-            catch (Exception ex)
-            {
-                Console.WriteLine($"Error al cargar programa en sidebar: {ex.Message}");
-                return null;
-            }
+            _repository = repository;
         }
 
         public async Task<EgresadosBusquedaOpcionesDto> ObtenerOpcionesAsync(CancellationToken cancellationToken = default)
         {
             var programa = await ObtenerProgramaAutorizadoAsync(cancellationToken);
-
-            await using var context = await _contextFactory.CreateDbContextAsync(cancellationToken);
-
-            var situacionesRegistradas = await context.SituacionesLaborales
-                .Where(sl => context.Egresados.Any(e => e.IdEgresado == sl.EgresadoId && e.IdPrograma == programa.IdPrograma && e.EstadoSolicitud == "Aprobado"))
-                .Where(sl => sl.EstadoActual != null && sl.EstadoActual.Trim() != "")
-                .Select(sl => sl.EstadoActual)
-                .Distinct()
-                .OrderBy(estado => estado)
-                .AsNoTracking()
-                .ToListAsync(cancellationToken);
-
+            const string sql = """
+                SELECT DISTINCT sl.`EstadoActual`
+                FROM `egresados` e
+                INNER JOIN `situaciones_laborales` sl ON sl.`EgresadoId` = e.`IdEgresado`
+                WHERE e.`IdPrograma` = @IdPrograma
+                  AND e.`EstadoSolicitud` = 'Aprobado'
+                  AND sl.`EstadoActual` IS NOT NULL
+                  AND TRIM(sl.`EstadoActual`) <> ''
+                ORDER BY sl.`EstadoActual`
+                """;
+            var situacionesRegistradas = await _repository.EjecutarConsultaAsync(
+                sql,
+                new Dictionary<string, object?> { ["IdPrograma"] = programa.IdPrograma },
+                reader => reader.GetString(0),
+                cancellationToken);
             var situacionesLaborales = SituacionesLaboralesDisponibles
-                .Concat(situacionesRegistradas!)
+                .Concat(situacionesRegistradas)
                 .Distinct(StringComparer.OrdinalIgnoreCase)
                 .ToArray();
 
@@ -95,32 +70,71 @@ namespace Follower.Services
             };
         }
 
+        public async Task<IReadOnlyList<int>> ObtenerIdsCoincidentesAsync(
+            EgresadosBusquedaFiltrosDto filtros,
+            CancellationToken cancellationToken = default)
+        {
+            ArgumentNullException.ThrowIfNull(filtros);
+            var programa = await ObtenerProgramaAutorizadoAsync(cancellationToken);
+            var filtrosNormalizados = NormalizarFiltros(filtros);
+            var (whereSql, parametros) = CrearCondiciones(filtrosNormalizados, programa.IdPrograma);
+            var sql = $"SELECT e.`IdEgresado` {whereSql} ORDER BY e.`IdEgresado`";
+
+            return await _repository.EjecutarConsultaAsync(
+                sql,
+                parametros,
+                reader => reader.GetInt32(0),
+                cancellationToken);
+        }
+
+        public async Task<bool> CumpleFiltrosEgresadoAsync(
+            int idEgresado,
+            EgresadosBusquedaFiltrosDto filtros,
+            CancellationToken cancellationToken = default)
+        {
+            ArgumentNullException.ThrowIfNull(filtros);
+            if (idEgresado <= 0)
+            {
+                return false;
+            }
+
+            var estado = await _authStateProvider.GetAuthenticationStateAsync();
+            var usuario = estado.User;
+            if (usuario.Identity?.IsAuthenticated != true || !usuario.IsInRole("Egresado"))
+            {
+                throw new UnauthorizedAccessException("La evaluación de preguntas requiere un egresado autenticado.");
+            }
+
+            if (!int.TryParse(usuario.FindFirst(ClaimTypes.NameIdentifier)?.Value, out var idUsuario))
+            {
+                throw new UnauthorizedAccessException("No se pudo identificar al egresado.");
+            }
+
+            var idPrograma = await _repository.ObtenerProgramaDeEgresadoAsync(idEgresado, idUsuario, cancellationToken)
+                ?? throw new UnauthorizedAccessException("No tienes acceso al perfil solicitado.");
+
+            var filtrosNormalizados = NormalizarFiltros(filtros);
+            var (whereSql, parametros) = CrearCondiciones(filtrosNormalizados, idPrograma);
+            parametros["IdEgresado"] = idEgresado;
+            var total = await _repository.EjecutarEscalarAsync(
+                $"SELECT COUNT(*) {whereSql} AND e.`IdEgresado` = @IdEgresado",
+                parametros,
+                cancellationToken);
+
+            return total > 0;
+        }
+
         public async Task<Egresado?> ObtenerPerfilAutorizadoAsync(
             int idEgresado,
             CancellationToken cancellationToken = default)
         {
-            if (idEgresado <= 0) return null;
+            if (idEgresado <= 0)
+            {
+                return null;
+            }
 
             var programa = await ObtenerProgramaAutorizadoAsync(cancellationToken);
-
-            await using var context = await _contextFactory.CreateDbContextAsync(cancellationToken);
-
-            return await context.Egresados
-                .Include(e => e.PerfilAcademico)
-                .Include(e => e.SituacionLaboral)
-                .Include(e => e.ExperienciasLaborales)
-                .Include(e => e.FormacionesAcademicas)
-                .Include(e => e.ProductividadesCientificas)
-                    .ThenInclude(p => p.Coautores)
-                .Include(e => e.ProyectosInvestigacion)
-                .Include(e => e.ReconocimientosAcademicos)
-                .Include(e => e.ContribucionesSociales)
-                .Include(e => e.ValoresCamposPersonalizados)
-                    .ThenInclude(v => v.CampoPersonalizado)
-                        .ThenInclude(c => c.SeccionPersonalizada)
-                .AsSplitQuery()
-                .AsNoTracking()
-                .FirstOrDefaultAsync(e => e.IdEgresado == idEgresado && e.IdPrograma == programa.IdPrograma, cancellationToken);
+            return await _repository.ObtenerPerfilAutorizadoAsync(idEgresado, programa.IdPrograma, cancellationToken);
         }
 
         public async Task<EgresadosBusquedaPaginaDto> BuscarAsync(
@@ -128,139 +142,37 @@ namespace Follower.Services
             CancellationToken cancellationToken = default)
         {
             ArgumentNullException.ThrowIfNull(filtros);
-
             var programa = await ObtenerProgramaAutorizadoAsync(cancellationToken);
             var filtrosNormalizados = NormalizarFiltros(filtros);
+            var (whereSql, parametros) = CrearCondiciones(filtrosNormalizados, programa.IdPrograma);
 
-            await using var context = await _contextFactory.CreateDbContextAsync(cancellationToken);
+            var total = await _repository.EjecutarEscalarAsync(
+                $"SELECT COUNT(*) {whereSql}",
+                parametros,
+                cancellationToken);
 
-            // 1. Iniciar la consulta base
-            var query = context.Egresados
-                .Where(e => e.IdPrograma == programa.IdPrograma && e.EstadoSolicitud == "Aprobado")
-                .AsNoTracking();
-
-            // 2. Aplicar filtros dinámicos
-            if (!string.IsNullOrWhiteSpace(filtrosNormalizados.TerminoBusqueda))
-            {
-                var termino = filtrosNormalizados.TerminoBusqueda.ToLower();
-                query = query.Where(e =>
-                    e.Nombres.ToLower().Contains(termino) ||
-                    e.ApellidoPaterno.ToLower().Contains(termino) ||
-                    e.ApellidoMaterno.ToLower().Contains(termino));
-            }
-
-            if (filtrosNormalizados.AnoEgresadoDesde.HasValue)
-            {
-                query = query.Where(e => e.FechaEgreso >= filtrosNormalizados.AnoEgresadoDesde.Value);
-            }
-
-            if (filtrosNormalizados.AnoEgresoHasta.HasValue)
-            {
-                query = query.Where(e => e.FechaEgreso <= filtrosNormalizados.AnoEgresoHasta.Value);
-            }
-
-            if (!string.IsNullOrWhiteSpace(filtrosNormalizados.SituacionLaboral))
-            {
-                query = query.Where(e => context.SituacionesLaborales.Any(sl => sl.EgresadoId == e.IdEgresado && sl.EstadoActual == filtrosNormalizados.SituacionLaboral));
-            }
-
-            if (!string.IsNullOrWhiteSpace(filtrosNormalizados.Sector))
-            {
-                query = query.Where(e => context.ExperienciasLaborales.Any(el =>
-                    el.EgresadoId == e.IdEgresado && el.EsEmpleoActual && el.Sector == filtrosNormalizados.Sector));
-            }
-
-            if (!string.IsNullOrWhiteSpace(filtrosNormalizados.NivelEstudioActual))
-            {
-                query = query.Where(e => context.FormacionesAcademicas.Any(fa =>
-                    fa.EgresadoId == e.IdEgresado && fa.EsFormacionActual && fa.Grado == filtrosNormalizados.NivelEstudioActual));
-            }
-
-            if (!string.IsNullOrWhiteSpace(filtrosNormalizados.InstitucionActual))
-            {
-                var inst = filtrosNormalizados.InstitucionActual.ToLower();
-                query = query.Where(e => context.ExperienciasLaborales.Any(el =>
-                    el.EgresadoId == e.IdEgresado && el.EsEmpleoActual && el.Institucion.ToLower().Contains(inst)));
-            }
-
-            if (!string.IsNullOrWhiteSpace(filtrosNormalizados.Ciudad))
-            {
-                var ciudad = filtrosNormalizados.Ciudad.ToLower();
-                query = query.Where(e => e.Ciudad != null && e.Ciudad.ToLower().Contains(ciudad));
-            }
-
-            if (!string.IsNullOrWhiteSpace(filtrosNormalizados.Estado))
-            {
-                var estado = filtrosNormalizados.Estado.ToLower();
-                query = query.Where(e => e.Estado != null && e.Estado.ToLower().Contains(estado));
-            }
-
-            if (!string.IsNullOrWhiteSpace(filtrosNormalizados.Pais))
-            {
-                var pais = filtrosNormalizados.Pais.ToLower();
-                query = query.Where(e => e.Pais != null && e.Pais.ToLower().Contains(pais));
-            }
-
-            if (filtrosNormalizados.SoloDesactualizados)
-            {
-                var fechaLimite = DateTime.UtcNow.AddMonths(-12);
-                query = query.Where(e => e.FechaUltimaActualizacion < fechaLimite);
-            }
-
-            // 3. Conteo Total
-            var total = await query.CountAsync(cancellationToken);
-
-            // 4. Paginación y Ordenamiento
             var tamanoPagina = filtrosNormalizados.RegistrosPorPagina;
             var totalPaginas = total == 0 ? 1 : (total - 1) / tamanoPagina + 1;
             var pagina = (int)Math.Min(filtrosNormalizados.Pagina, Math.Min(totalPaginas, int.MaxValue));
-            var offset = (pagina - 1) * tamanoPagina;
+            var offset = (long)(pagina - 1) * tamanoPagina;
+            var ordenSql = ObtenerOrdenSql(filtrosNormalizados.OrdenarPor);
+            var direccionSql = filtrosNormalizados.OrdenAscendente ? "ASC" : "DESC";
+            parametros["Limit"] = tamanoPagina;
+            parametros["Offset"] = offset;
 
-            query = filtrosNormalizados.OrdenarPor switch
-            {
-                EgresadosOrdenCampo.Nombre => filtrosNormalizados.OrdenAscendente
-                    ? query.OrderBy(e => e.Nombres).ThenBy(e => e.ApellidoPaterno).ThenBy(e => e.IdEgresado)
-                    : query.OrderByDescending(e => e.Nombres).ThenByDescending(e => e.ApellidoPaterno).ThenBy(e => e.IdEgresado),
+            var sql = $"""
+                SELECT e.`IdEgresado`, e.`Nombres`, e.`ApellidoPaterno`, e.`ApellidoMaterno`,
+                       e.`FechaEgreso`, sl.`EstadoActual`, e.`FechaUltimaActualizacion`
+                {whereSql}
+                ORDER BY {ordenSql} {direccionSql}, e.`IdEgresado` ASC
+                LIMIT @Limit OFFSET @Offset
+                """;
 
-                EgresadosOrdenCampo.FechaEgreso => filtrosNormalizados.OrdenAscendente
-                    ? query.OrderBy(e => e.FechaEgreso == null ? 1 : 0).ThenBy(e => e.FechaEgreso).ThenBy(e => e.IdEgresado)
-                    : query.OrderBy(e => e.FechaEgreso == null ? 1 : 0).ThenByDescending(e => e.FechaEgreso).ThenBy(e => e.IdEgresado),
-
-                EgresadosOrdenCampo.SituacionLaboral => filtrosNormalizados.OrdenAscendente
-                    ? query.OrderBy(e => e.SituacionLaboral == null || string.IsNullOrEmpty(e.SituacionLaboral.EstadoActual) ? 1 : 0)
-                           .ThenBy(e => e.SituacionLaboral != null ? e.SituacionLaboral.EstadoActual : "")
-                           .ThenBy(e => e.ApellidoPaterno)
-                           .ThenBy(e => e.IdEgresado)
-                    : query.OrderBy(e => e.SituacionLaboral == null || string.IsNullOrEmpty(e.SituacionLaboral.EstadoActual) ? 1 : 0)
-                           .ThenByDescending(e => e.SituacionLaboral != null ? e.SituacionLaboral.EstadoActual : "")
-                           .ThenBy(e => e.ApellidoPaterno)
-                           .ThenBy(e => e.IdEgresado),
-
-                EgresadosOrdenCampo.FechaUltimaActualizacion => filtrosNormalizados.OrdenAscendente
-                    ? query.OrderBy(e => e.FechaUltimaActualizacion).ThenBy(e => e.IdEgresado)
-                    : query.OrderByDescending(e => e.FechaUltimaActualizacion).ThenBy(e => e.IdEgresado),
-
-                _ => query.OrderBy(e => e.IdEgresado)
-            };
-
-            // 5. Ejecución y Mapeo al DTO
-            var resultados = await query
-                .Skip(offset)
-                .Take(tamanoPagina)
-                .Select(e => new EgresadosBusquedaFilaDto
-                {
-                    IdEgresado = e.IdEgresado,
-                    Nombres = e.Nombres,
-                    ApellidoPaterno = e.ApellidoPaterno,
-                    ApellidoMaterno = e.ApellidoMaterno,
-                    FechaEgreso = e.FechaEgreso,
-                    SituacionLaboral = context.SituacionesLaborales
-                                        .Where(sl => sl.EgresadoId == e.IdEgresado)
-                                        .Select(sl => sl.EstadoActual)
-                                        .FirstOrDefault(),
-                    FechaUltimaActualizacion = e.FechaUltimaActualizacion
-                })
-                .ToListAsync(cancellationToken);
+            var resultados = await _repository.EjecutarConsultaAsync(
+                sql,
+                parametros,
+                MapearFila,
+                cancellationToken);
 
             return new EgresadosBusquedaPaginaDto
             {
@@ -271,11 +183,21 @@ namespace Follower.Services
             };
         }
 
+        public async Task<ProgramaAutorizadoDto?> ObtenerProgramaAsignadoAsync(CancellationToken cancellationToken = default)
+        {
+            var programa = await ObtenerProgramaAutorizadoAsync(cancellationToken);
+            return new ProgramaAutorizadoDto
+            {
+                IdPrograma = programa.IdPrograma,
+                Siglas = programa.Siglas,
+                NombrePrograma = programa.NombrePrograma
+            };
+        }
+
         private async Task<(int IdPrograma, string Siglas, string NombrePrograma)> ObtenerProgramaAutorizadoAsync(CancellationToken cancellationToken)
         {
             var authenticationState = await _authStateProvider.GetAuthenticationStateAsync();
             var usuario = authenticationState.User;
-
             if (usuario.Identity?.IsAuthenticated != true || !usuario.IsInRole("ResponsablePrograma"))
             {
                 throw new UnauthorizedAccessException("La búsqueda está disponible únicamente para responsables de programa autenticados.");
@@ -287,24 +209,27 @@ namespace Follower.Services
                 throw new UnauthorizedAccessException("No se pudo identificar al responsable de programa.");
             }
 
-            await using var context = await _contextFactory.CreateDbContextAsync(cancellationToken);
-
-            var programas = await context.ProgramasResponsables
-                .Include(pr => pr.ProgramaEducativo)
-                .Where(pr => pr.IdUsuario == usuarioId)
-                .Select(pr => new
-                {
-                    pr.IdPrograma,
-                    pr.ProgramaEducativo.Siglas,
-                    pr.ProgramaEducativo.NombrePrograma
-                })
-                .AsNoTracking()
-                .ToListAsync(cancellationToken);
+            const string sql = """
+                SELECT pr.`IdPrograma`, p.`Siglas`, p.`NombrePrograma`
+                FROM `programas_responsables` pr
+                INNER JOIN `programas_educativos` p ON p.`IdPrograma` = pr.`IdPrograma`
+                WHERE pr.`IdUsuario` = @IdUsuario
+                ORDER BY pr.`IdPrograma`
+                LIMIT 2
+                """;
+            var programas = await _repository.EjecutarConsultaAsync(
+                sql,
+                new Dictionary<string, object?> { ["IdUsuario"] = usuarioId },
+                reader => (
+                    IdPrograma: reader.GetInt32(0),
+                    Siglas: reader.GetString(1),
+                    NombrePrograma: reader.GetString(2)),
+                cancellationToken);
 
             return programas.Count switch
             {
                 0 => throw new UnauthorizedAccessException("No tienes un programa educativo autorizado."),
-                1 => (programas[0].IdPrograma, programas[0].Siglas, programas[0].NombrePrograma),
+                1 => programas[0],
                 _ => throw new InvalidOperationException("La búsqueda requiere que el responsable tenga un solo programa asignado.")
             };
         }
@@ -314,8 +239,8 @@ namespace Follower.Services
             var resultado = new EgresadosBusquedaFiltrosDto
             {
                 TerminoBusqueda = NormalizarTexto(filtros.TerminoBusqueda, 150),
-                AnoEgresadoDesde = filtros.AnoEgresadoDesde,
-                AnoEgresoHasta = filtros.AnoEgresoHasta,
+                AnioEgresoDesde = filtros.AnioEgresoDesde,
+                AnioEgresoHasta = filtros.AnioEgresoHasta,
                 SituacionLaboral = NormalizarTexto(filtros.SituacionLaboral, 150),
                 Sector = NormalizarTexto(filtros.Sector, 100),
                 NivelEstudioActual = NormalizarTexto(filtros.NivelEstudioActual, 150),
@@ -330,8 +255,8 @@ namespace Follower.Services
                 OrdenAscendente = filtros.OrdenAscendente
             };
 
-            if (resultado.AnoEgresadoDesde.HasValue && resultado.AnoEgresoHasta.HasValue
-                && resultado.AnoEgresadoDesde > resultado.AnoEgresoHasta)
+            if (resultado.AnioEgresoDesde.HasValue && resultado.AnioEgresoHasta.HasValue
+                && resultado.AnioEgresoDesde > resultado.AnioEgresoHasta)
             {
                 throw new ArgumentException("El año inicial no puede ser mayor que el año final.", nameof(filtros));
             }
@@ -350,6 +275,108 @@ namespace Follower.Services
             return resultado;
         }
 
+        private static (string Sql, Dictionary<string, object?> Parametros) CrearCondiciones(
+            EgresadosBusquedaFiltrosDto filtros,
+            int idPrograma)
+        {
+            var condiciones = new List<string>
+            {
+                "e.`IdPrograma` = @IdPrograma",
+                "e.`EstadoSolicitud` = 'Aprobado'"
+            };
+            var parametros = new Dictionary<string, object?> { ["IdPrograma"] = idPrograma };
+
+            if (filtros.TerminoBusqueda is not null)
+            {
+                condiciones.Add("CONCAT_WS(' ', e.`Nombres`, e.`ApellidoPaterno`, e.`ApellidoMaterno`) LIKE @TerminoBusqueda ESCAPE '!'");
+                parametros["TerminoBusqueda"] = CrearPatronLike(filtros.TerminoBusqueda);
+            }
+
+            if (filtros.AnioEgresoDesde.HasValue)
+            {
+                condiciones.Add("e.`FechaEgreso` >= @AnioEgresoDesde");
+                parametros["AnioEgresoDesde"] = filtros.AnioEgresoDesde.Value;
+            }
+
+            if (filtros.AnioEgresoHasta.HasValue)
+            {
+                condiciones.Add("e.`FechaEgreso` <= @AnioEgresoHasta");
+                parametros["AnioEgresoHasta"] = filtros.AnioEgresoHasta.Value;
+            }
+
+            if (filtros.SituacionLaboral is not null)
+            {
+                condiciones.Add("sl.`EstadoActual` = @SituacionLaboral");
+                parametros["SituacionLaboral"] = filtros.SituacionLaboral;
+            }
+
+            if (filtros.Sector is not null)
+            {
+                condiciones.Add("EXISTS (SELECT 1 FROM `experiencias_laborales` el WHERE el.`EgresadoId` = e.`IdEgresado` AND el.`EsEmpleoActual` = 1 AND el.`Sector` = @Sector)");
+                parametros["Sector"] = filtros.Sector;
+            }
+
+            if (filtros.NivelEstudioActual is not null)
+            {
+                condiciones.Add("EXISTS (SELECT 1 FROM `formaciones_academicas` fa WHERE fa.`EgresadoId` = e.`IdEgresado` AND fa.`EsFormacionActual` = 1 AND fa.`Grado` = @NivelEstudioActual)");
+                parametros["NivelEstudioActual"] = filtros.NivelEstudioActual;
+            }
+
+            if (filtros.InstitucionActual is not null)
+            {
+                condiciones.Add("EXISTS (SELECT 1 FROM `experiencias_laborales` el WHERE el.`EgresadoId` = e.`IdEgresado` AND el.`EsEmpleoActual` = 1 AND el.`Institucion` LIKE @InstitucionActual ESCAPE '!')");
+                parametros["InstitucionActual"] = CrearPatronLike(filtros.InstitucionActual);
+            }
+
+            AgregarFiltroRegexp(condiciones, parametros, "e.`Ciudad`", "Ciudad", filtros.Ciudad);
+            AgregarFiltroRegexp(condiciones, parametros, "e.`Estado`", "Estado", filtros.Estado);
+            AgregarFiltroRegexp(condiciones, parametros, "e.`Pais`", "Pais", filtros.Pais);
+
+            if (filtros.SoloDesactualizados)
+            {
+                condiciones.Add("e.`FechaUltimaActualizacion` < @FechaLimiteDesactualizado");
+                parametros["FechaLimiteDesactualizado"] = DateTime.UtcNow.AddMonths(-12);
+            }
+
+            return ($"{BaseFrom} WHERE {string.Join(" AND ", condiciones)}", parametros);
+        }
+
+        private static void AgregarFiltroRegexp(
+            ICollection<string> condiciones,
+            IDictionary<string, object?> parametros,
+            string columna,
+            string nombreParametro,
+            string? valor)
+        {
+            if (valor is null)
+            {
+                return;
+            }
+
+            condiciones.Add($"{columna} REGEXP @{nombreParametro}");
+            parametros[nombreParametro] = CrearPatronRegexpLiteral(valor);
+        }
+
+        private static string ObtenerOrdenSql(EgresadosOrdenCampo ordenarPor) => ordenarPor switch
+        {
+            EgresadosOrdenCampo.Nombre => "CONCAT_WS(' ', e.`Nombres`, e.`ApellidoPaterno`, e.`ApellidoMaterno`)",
+            EgresadosOrdenCampo.FechaEgreso => "e.`FechaEgreso`",
+            EgresadosOrdenCampo.SituacionLaboral => "sl.`EstadoActual`",
+            EgresadosOrdenCampo.FechaUltimaActualizacion => "e.`FechaUltimaActualizacion`",
+            _ => throw new ArgumentOutOfRangeException(nameof(ordenarPor))
+        };
+
+        private static EgresadosBusquedaFilaDto MapearFila(DbDataReader reader) => new()
+        {
+            IdEgresado = reader.GetInt32(0),
+            Nombres = reader.GetString(1),
+            ApellidoPaterno = reader.GetString(2),
+            ApellidoMaterno = reader.GetString(3),
+            FechaEgreso = reader.IsDBNull(4) ? null : reader.GetInt32(4),
+            SituacionLaboral = reader.IsDBNull(5) ? null : reader.GetString(5),
+            FechaUltimaActualizacion = reader.GetDateTime(6)
+        };
+
         private static string? NormalizarTexto(string? valor, int longitudMaxima)
         {
             var texto = valor?.Trim();
@@ -364,6 +391,30 @@ namespace Follower.Services
             }
 
             return texto;
+        }
+
+        private static string CrearPatronLike(string texto)
+        {
+            var literal = texto.Replace("!", "!!", StringComparison.Ordinal)
+                .Replace("%", "!%", StringComparison.Ordinal)
+                .Replace("_", "!_", StringComparison.Ordinal);
+            return $"%{literal}%";
+        }
+
+        private static string CrearPatronRegexpLiteral(string texto)
+        {
+            var resultado = new StringBuilder(".*");
+            foreach (var caracter in texto)
+            {
+                if ("\\.^$|?*+()[]{}".Contains(caracter))
+                {
+                    resultado.Append('\\');
+                }
+
+                resultado.Append(caracter);
+            }
+
+            return resultado.Append(".*").ToString();
         }
     }
 }

@@ -1,4 +1,4 @@
-﻿namespace Follower.DTOs
+namespace Follower.DTOs
 {
     public enum EgresadosOrdenCampo
     {
@@ -11,8 +11,8 @@
     public sealed class EgresadosBusquedaFiltrosDto
     {
         public string? TerminoBusqueda { get; set; }
-        public int? AnoEgresadoDesde { get; set; }
-        public int? AnoEgresoHasta { get; set; }
+        public int? AnioEgresoDesde { get; set; }
+        public int? AnioEgresoHasta { get; set; }
         public string? SituacionLaboral { get; set; }
         public string? Sector { get; set; }
         public string? NivelEstudioActual { get; set; }
@@ -35,6 +35,13 @@
         public IReadOnlyList<string> NivelesEstudio { get; init; } = Array.Empty<string>();
     }
 
+    public class ProgramaAutorizadoDto
+    {
+        public int IdPrograma { get; set; }
+        public string Siglas { get; set; } = string.Empty;
+        public string NombrePrograma { get; set; } = string.Empty;
+    }
+
     public sealed class EgresadosBusquedaFilaDto
     {
         public int IdEgresado { get; init; }
@@ -44,13 +51,6 @@
         public int? FechaEgreso { get; init; }
         public string? SituacionLaboral { get; init; }
         public DateTime FechaUltimaActualizacion { get; init; }
-    }
-
-    public class ProgramaAutorizadoDto
-    {
-        public int IdPrograma { get; set; }
-        public string Siglas { get; set; } = string.Empty;
-        public string NombrePrograma { get; set; } = string.Empty;
     }
 
     public sealed class EgresadosBusquedaPaginaDto
