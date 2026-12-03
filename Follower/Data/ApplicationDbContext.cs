@@ -211,7 +211,7 @@ namespace Follower.Data
                 .WithMany(a => a.EgresadosAceptantes)
                 .HasForeignKey(e => e.IdAvisoPrivacidadVersion)
                 .OnDelete(DeleteBehavior.Restrict);
-        
+
             modelBuilder.Entity<FormacionAcademica>(entity =>
             {
                 entity.Property(e => e.NombrePrograma).IsRequired(false);
