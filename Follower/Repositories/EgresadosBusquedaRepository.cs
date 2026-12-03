@@ -3,6 +3,7 @@ using Follower.Models;
 using Microsoft.EntityFrameworkCore;
 using System.Data;
 using System.Data.Common;
+using MySqlConnector;
 using System.Globalization;
 
 namespace Follower.Repositories
@@ -107,24 +108,13 @@ namespace Follower.Repositories
             Func<DbConnection, Task<T>> ejecutar,
             CancellationToken cancellationToken)
         {
-            var connection = _context.Database.GetDbConnection();
-            var abrirConexion = connection.State != ConnectionState.Open;
-            if (abrirConexion)
-            {
-                await connection.OpenAsync(cancellationToken);
-            }
+            var connectionString = _context.Database.GetConnectionString()
+                ?? throw new InvalidOperationException("No se encontró la cadena de conexión.");
 
-            try
-            {
-                return await ejecutar(connection);
-            }
-            finally
-            {
-                if (abrirConexion)
-                {
-                    await connection.CloseAsync();
-                }
-            }
+            await using var connection = new MySqlConnection(connectionString);
+            await connection.OpenAsync(cancellationToken);
+
+            return await ejecutar(connection);
         }
 
         // HU3.2 / HU3.3
