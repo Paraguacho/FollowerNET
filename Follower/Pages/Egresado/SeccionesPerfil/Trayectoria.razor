@@ -273,7 +273,7 @@ else
                             <!-- Fechas y Estado -->
                             <p class="text-sm text-slate-500 mb-5">
                                 @(estudio.FechaInicio?.ToString("MMMM yyyy").Replace(estudio.FechaInicio.Value.ToString("MMMM"), char.ToUpper(estudio.FechaInicio.Value.ToString("MMMM")[0]) + estudio.FechaInicio.Value.ToString("MMMM").Substring(1)) ?? "N/A") -
-                                @if (estudio.EsFormacionActual || estudio.EstadoPrograma == "En curso" || estudio.EstadoPrograma == "Lo estoy cursando actualmente")
+                                @if (EsEstadoCursando(estudio.EstadoPrograma))
                                 {
                                     <span>Presente <span class="font-bold text-[#003366]">(En curso)</span></span>
                                 }
@@ -340,7 +340,6 @@ else
                                 <option value="">Seleccione...</option>
                                 <option value="Maestría">Maestría</option>
                                 <option value="Doctorado">Doctorado</option>
-                                <option value="Diplomado">Diplomado</option>
                                 <option value="Especialidad">Especialidad</option>
                             </select>
                         </div>
@@ -369,11 +368,7 @@ else
                         </div>
                         <div>
                             <label class="block text-xs text-gray-500 mb-1">Fecha de término</label>
-                            <input type="date" @bind="nuevoEstudio.FechaFin" disabled="@nuevoEstudio.EsFormacionActual" class="w-full border border-gray-300 rounded-md p-2 text-sm focus:ring-[#003366] focus:border-[#003366] disabled:bg-gray-100" />
-                            <label class="flex items-center space-x-2 mt-2 cursor-pointer">
-                                <input type="checkbox" @bind="nuevoEstudio.EsFormacionActual" class="rounded text-[#003366] focus:ring-[#003366]" />
-                                <span class="text-xs text-gray-600">Actualmente estudio aquí</span>
-                            </label>
+                            <input type="date" @bind="nuevoEstudio.FechaFin" disabled="@EsEstadoCursando(nuevoEstudio.EstadoPrograma)" class="w-full border border-gray-300 rounded-md p-2 text-sm focus:ring-[#003366] focus:border-[#003366] disabled:bg-gray-100" />
                         </div>
                     </div>
 
@@ -442,6 +437,9 @@ else
     private bool mostrandoFormEstudio = false;
     private FormacionAcademica nuevoEstudio = new FormacionAcademica();
     private FormacionAcademica? estudioEnEdicion = null;
+
+    private static bool EsEstadoCursando(string? estado) =>
+        string.Equals(estado?.Trim(), "Lo estoy cursando actualmente", StringComparison.OrdinalIgnoreCase);
 
     protected override async Task OnInitializedAsync()
     {
@@ -639,6 +637,7 @@ else
             return;
         }
 
+        nuevoEstudio.EsFormacionActual = EsEstadoCursando(nuevoEstudio.EstadoPrograma);
         if (nuevoEstudio.EsFormacionActual)
         {
             nuevoEstudio.FechaFin = null;

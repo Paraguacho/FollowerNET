@@ -54,15 +54,15 @@ else
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
                 <div class="col-span-1 md:col-span-2">
                     <label class="block text-xs text-gray-500 mb-1">Nombre(s)</label>
-                    <input type="text" @bind="egresado.Nombres" class="w-full border border-gray-200 rounded-md p-2 text-sm text-gray-900 bg-gray-50" readonly />
+                    <input type="text" maxlength="100" @bind="egresado.Nombres" class="w-full border border-gray-300 rounded-md p-2 text-sm focus:ring-[#003366] focus:border-[#003366]" />
                 </div>
                 <div>
                     <label class="block text-xs text-gray-500 mb-1">Apellido paterno</label>
-                    <input type="text" @bind="egresado.ApellidoPaterno" class="w-full border border-gray-200 rounded-md p-2 text-sm text-gray-900 bg-gray-50" readonly />
+                    <input type="text" maxlength="100" @bind="egresado.ApellidoPaterno" class="w-full border border-gray-300 rounded-md p-2 text-sm focus:ring-[#003366] focus:border-[#003366]" />
                 </div>
                 <div>
-                    <label class="block text-xs text-gray-500 mb-1">Apellido materno</label>
-                    <input type="text" @bind="egresado.ApellidoMaterno" class="w-full border border-gray-200 rounded-md p-2 text-sm text-gray-900 bg-gray-50" readonly />
+                    <label class="block text-xs text-gray-500 mb-1">Apellido materno (opcional)</label>
+                    <input type="text" maxlength="100" @bind="egresado.ApellidoMaterno" class="w-full border border-gray-300 rounded-md p-2 text-sm focus:ring-[#003366] focus:border-[#003366]" />
                 </div>
 
                 <div>
@@ -210,8 +210,18 @@ else
 
     private async Task GuardarPerfil()
     {
+        if (string.IsNullOrWhiteSpace(egresado.Nombres)
+            || string.IsNullOrWhiteSpace(egresado.ApellidoPaterno))
+        {
+            await MostrarNotificacion("El nombre y el apellido paterno son obligatorios.");
+            return;
+        }
+
         try
         {
+            egresado.Nombres = egresado.Nombres.Trim();
+            egresado.ApellidoPaterno = egresado.ApellidoPaterno.Trim();
+            egresado.ApellidoMaterno = egresado.ApellidoMaterno?.Trim() ?? string.Empty;
             await EgresadoService.ActualizarAsync(egresado);
             await MostrarNotificacion("Tus datos se guardaron exitosamente.");
         }

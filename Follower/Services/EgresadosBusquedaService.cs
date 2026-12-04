@@ -17,7 +17,7 @@ namespace Follower.Services
             """;
 
         private static readonly string[] SectoresDisponibles = { "Público", "Privado", "Educativo" };
-        private static readonly string[] NivelesDisponibles = { "Maestría", "Doctorado", "Diplomado", "Especialidad" };
+        private static readonly string[] NivelesDisponibles = { "Maestría", "Doctorado", "Especialidad" };
         private static readonly string[] SituacionesLaboralesDisponibles =
         {
             "Empleo de tiempo completo",
@@ -318,7 +318,7 @@ namespace Follower.Services
 
             if (filtros.NivelEstudioActual is not null)
             {
-                condiciones.Add("EXISTS (SELECT 1 FROM `formaciones_academicas` fa WHERE fa.`EgresadoId` = e.`IdEgresado` AND fa.`EsFormacionActual` = 1 AND fa.`Grado` = @NivelEstudioActual)");
+                condiciones.Add("EXISTS (SELECT 1 FROM `formaciones_academicas` fa WHERE fa.`EgresadoId` = e.`IdEgresado` AND fa.`Grado` = @NivelEstudioActual)");
                 parametros["NivelEstudioActual"] = filtros.NivelEstudioActual;
             }
 

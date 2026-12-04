@@ -12,7 +12,6 @@ namespace Follower.DTOs
         [Display(Name = "Apellido Paterno")]
         public string ApellidoPaterno { get; set; } = string.Empty;
 
-        [Required(ErrorMessage ="El apellido materno es obligatorio")]
         [Display(Name ="Apellido Materno")]
         public string ApellidoMaterno { get; set;  } = string.Empty;
 

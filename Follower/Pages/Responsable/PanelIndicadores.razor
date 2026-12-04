@@ -123,7 +123,7 @@
                             <p class="mt-1 text-xs text-gray-500">@Porcentaje(doctoradoCursando, egresados.Count) · Base: @egresados.Count</p>
                         </div>
                         <div class="p-5">
-                            <p class="text-sm text-gray-500">Concluyeron doctorado</p>
+                            <p class="text-sm text-gray-500">Concluyeron y se titularon del doctorado</p>
                             <p class="mt-2 text-2xl font-bold text-gray-900">@doctoradoConcluido</p>
                             <p class="mt-1 text-xs text-gray-500">@Porcentaje(doctoradoConcluido, egresados.Count) · Base: @egresados.Count</p>
                         </div>
@@ -188,7 +188,7 @@
                         <div class="p-4">
                             <p class="text-xs text-gray-500">Productos registrados</p>
                             <p class="mt-1 text-2xl font-bold text-[#003366]">@totalPublicaciones</p>
-                            <p class="mt-0.5 text-xs text-gray-500">@publicacionesConProfesorMied con coautoría MIED</p>
+                            <p class="mt-0.5 text-xs text-gray-500">@publicacionesConProfesorMied con coautoría NAB MIED</p>
                         </div>
                     </div>
                     <div class="mt-5 space-y-3.5">
@@ -537,8 +537,9 @@
     {
         return egresados.Count(e => e.FormacionesAcademicas.Any(f =>
             string.Equals(f.Grado, "Doctorado", StringComparison.OrdinalIgnoreCase)
-            && (cursando ? f.EsFormacionActual || f.EstadoPrograma?.Contains("cursando", StringComparison.OrdinalIgnoreCase) == true
-                         : !f.EsFormacionActual && f.EstadoPrograma?.Contains("concluí", StringComparison.OrdinalIgnoreCase) == true)));
+            && (cursando
+                ? string.Equals(f.EstadoPrograma?.Trim(), "Lo estoy cursando actualmente", StringComparison.OrdinalIgnoreCase)
+                : string.Equals(f.EstadoPrograma?.Trim(), "Lo concluí y estoy titulado(a)", StringComparison.OrdinalIgnoreCase))));
     }
 
     private static bool EsBecaInternacional(string? tipoApoyo) =>

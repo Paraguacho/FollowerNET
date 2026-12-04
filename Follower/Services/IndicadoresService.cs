@@ -165,8 +165,8 @@ namespace Follower.Services
             return poblacion.Count(egresado => egresado.FormacionesAcademicas.Any(formacion =>
                 string.Equals(formacion.Grado, "Doctorado", StringComparison.OrdinalIgnoreCase)
                 && (cursando
-                    ? formacion.EsFormacionActual || formacion.EstadoPrograma?.Contains("cursando", StringComparison.OrdinalIgnoreCase) == true
-                    : !formacion.EsFormacionActual && formacion.EstadoPrograma?.Contains("concluí", StringComparison.OrdinalIgnoreCase) == true)));
+                    ? string.Equals(formacion.EstadoPrograma?.Trim(), "Lo estoy cursando actualmente", StringComparison.OrdinalIgnoreCase)
+                    : string.Equals(formacion.EstadoPrograma?.Trim(), "Lo concluí y estoy titulado(a)", StringComparison.OrdinalIgnoreCase))));
         }
 
         // Función: clasifica una beca como internacional.
